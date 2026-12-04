@@ -1,0 +1,66 @@
+# YouTube Channel Player — design
+
+## Intent
+A userscript that adds a control panel to YouTube channel pages: toggle any mix of
+**Videos / Shorts / Lives**, choose **Newest first** or **Oldest first**, press Play, and it
+plays through the selected channel media in that order.
+
+## Goals
+- Any combination of the three types, in either order, behaves the same way.
+- Plays through the whole channel unattended (auto-advance on video end).
+- Works across YouTube's in-app (SPA) navigation, not only on full page loads.
+
+## Non-goals
+- No YouTube playlist sidebar, no saved YouTube playlists, no account writes.
+- No members-only content, no build tooling, no external services.
+
+## Anti-goals
+- Hijacking playback when the user has wandered off to an unrelated video.
+- Breaking YouTube's normal behavior when no queue is active.
+
+## Approaches
+1. **Script-run queue for every combination — picked.** One mechanism, consistent
+   controls, least dependence on undocumented YouTube features.
+2. Hybrid: native YouTube playlist when it fits (one type or all, newest first), own queue
+   otherwise. Rejected: two behaviors to learn and maintain.
+3. Temporary native playlists via the undocumented 50-video `watch_videos` endpoint.
+   Rejected: chunk hops every 50 videos, can break without notice.
+
+## Design
+- **Single file** `youtube-channel-player.user.js`, `@match https://www.youtube.com/*`,
+  `@grant none` (runs in page context to read `ytcfg`). Works in Tampermonkey/Violentmonkey.
+- **Channel detection:** `/@handle`, `/channel/UC…`, `/c/…`, `/user/…` (any tab). Re-checked
+  on YouTube's `yt-navigate-finish` event. Channel ID from the URL when it's `/channel/UC…`,
+  otherwise resolved through YouTube's internal `navigation/resolve_url` endpoint.
+- **Panel:** inserted under the channel header; floating fallback if the header can't be
+  found. Three type toggles (default: Videos), order toggle, Play button. Last-used
+  settings remembered.
+- **Building the list:** YouTube keeps per-channel auto-playlists, newest first:
+  `UU…` all uploads, `UULF…` videos, `UUSH…` shorts, `UULV…` lives (same channel-ID suffix).
+  - Videos only → `UULF…`; Lives only → `UULV…`; all three → `UU…`
+  - anything with Shorts → `UU…` minus the excluded types' playlists. `UUSH…` is never
+    used: it stops at 100 items with no further pages (checked 2026-12-05), while
+    `UU − UULF − UULV` matched its order exactly.
+  - Videos + Lives → `UU…` filtered to items in `UULF…` or `UULV…` (keeps true upload order)
+  - Oldest first → reverse.
+  Fetched page by page through the internal `browse` endpoint (anonymous request).
+  Skips unplayable items: private/deleted, upcoming, currently live.
+- **Playback:** queue lives in `sessionStorage` (per tab, survives reloads). Each item
+  opens as `/watch?v=ID` (so Shorts play in the normal player and fire "ended").
+  On `ended` of the queued video (not during ads) → next item. If YouTube's own autoplay
+  jumps away right after a queued video ends, the script redirects to the queued next.
+  If the player shows an error, auto-skip after 3 s.
+- **Watch-page mini panel** while a queue is active: channel name, order, position
+  (e.g. `37 / 412`), ◀ prev, ▶ next, ■ stop. If the user opens an unrelated video, the
+  queue pauses and the panel offers "Back to #37".
+
+## Calls made without asking (correct any)
+- **Resume:** last played item is remembered per channel + selection in `localStorage`;
+  the channel panel then shows a Resume button next to Play.
+- Defaults: Videos only, Oldest first.
+- Shorts play in the regular player, not the Shorts UI.
+
+## Left to the builder
+- Exact DOM anchor for the panel, styling (match YouTube light/dark).
+- Parsing details of the `browse` response (walk the JSON generically to survive layout
+  changes), list caching between Play and Resume.
