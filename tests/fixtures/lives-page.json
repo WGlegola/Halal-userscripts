@@ -1,0 +1,2422 @@
+{
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "selected": true,
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "itemSectionRenderer": {
+           "contents": [
+            {
+             "lockupViewModel": {
+              "contentImage": {
+               "thumbnailViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://i.ytimg.com/vi/sdqmf-ZuWJ4/hqdefault.jpg?sqp=-oaymwEiCKgBEF5IWvKriqkDFQgBFQAAAAAYASUAAMhCPQCAokN4AQ==&rs=AOn4CLBs-jUwZDUVDSi7Voowc8TRj0WsWg",
+                   "width": 168,
+                   "height": 94
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/sdqmf-ZuWJ4/hqdefault.jpg?sqp=-oaymwEiCMQBEG5IWvKriqkDFQgBFQAAAAAYASUAAMhCPQCAokN4AQ==&rs=AOn4CLDoqpSdGHcBr28k_DE7zFWeszDsHw",
+                   "width": 196,
+                   "height": 110
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/sdqmf-ZuWJ4/hqdefault.jpg?sqp=-oaymwEjCPYBEIoBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLCSY-yCm_FHNty-OfAiCc9qG_ezvQ",
+                   "width": 246,
+                   "height": 138
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/sdqmf-ZuWJ4/hqdefault.jpg?sqp=-oaymwEjCNACELwBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLBrALcN3kkA6rjNQgcCi76oHB5l4w",
+                   "width": 336,
+                   "height": 188
+                  }
+                 ]
+                },
+                "overlays": [
+                 {
+                  "thumbnailBottomOverlayViewModel": {
+                   "badges": [
+                    {
+                     "thumbnailBadgeViewModel": {
+                      "text": "Upcoming",
+                      "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                      "animationActivationTargetId": "sdqmf-ZuWJ4",
+                      "animationActivationEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+                      "lottieData": {
+                       "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                       "settings": {
+                        "loop": true,
+                        "autoplay": true
+                       }
+                      },
+                      "animatedText": "Now playing",
+                      "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE"
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "thumbnailHoverOverlayToggleActionsViewModel": {
+                   "buttons": [
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "WATCH_LATER",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true,
+                            "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL",
+                           "actions": [
+                            {
+                             "addedVideoId": "sdqmf-ZuWJ4",
+                             "action": "ACTION_ADD_VIDEO"
+                            }
+                           ]
+                          }
+                         }
+                        },
+                        "accessibilityText": "Watch later",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true,
+                            "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL",
+                           "actions": [
+                            {
+                             "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+                             "removedVideoId": "sdqmf-ZuWJ4"
+                            }
+                           ]
+                          }
+                         }
+                        },
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    },
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "ADD_TO_QUEUE_TAIL",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "signalServiceEndpoint": {
+                           "signal": "CLIENT_SIGNAL",
+                           "actions": [
+                            {
+                             "addToPlaylistCommand": {
+                              "openMiniplayer": true,
+                              "videoId": "sdqmf-ZuWJ4",
+                              "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                              "onCreateListCommand": {
+                               "commandMetadata": {
+                                "webCommandMetadata": {
+                                 "sendPost": true,
+                                 "apiUrl": "/youtubei/v1/playlist/create"
+                                }
+                               },
+                               "createPlaylistServiceEndpoint": {
+                                "videoIds": [
+                                 "sdqmf-ZuWJ4"
+                                ],
+                                "params": "CAQ%3D"
+                               }
+                              },
+                              "videoIds": [
+                               "sdqmf-ZuWJ4"
+                              ],
+                              "videoCommand": {
+                               "commandMetadata": {
+                                "webCommandMetadata": {
+                                 "url": "/watch?v=sdqmf-ZuWJ4",
+                                 "webPageType": "WEB_PAGE_TYPE_WATCH",
+                                 "rootVe": 3832
+                                }
+                               },
+                               "watchEndpoint": {
+                                "videoId": "sdqmf-ZuWJ4"
+                               }
+                              }
+                             }
+                            }
+                           ]
+                          }
+                         }
+                        },
+                        "accessibilityText": "Add to queue",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               }
+              },
+              "metadata": {
+               "lockupMetadataViewModel": {
+                "title": {
+                 "content": "First Images from NASA's Nancy Grace Roman Space Telescope (Official NASA Broadcast)"
+                },
+                "image": {
+                 "decoratedAvatarViewModel": {
+                  "avatar": {
+                   "avatarViewModel": {
+                    "image": {
+                     "sources": [
+                      {
+                       "url": "https://yt3.ggpht.com/eIf5fNPcIcj9ig-wZBeq4stFy1lgjWTW1nLT5dYlFkHZprZ03QBiMcbpwNMB6XSBjrSFGtAGQg=s68-c-k-c0x00ffffff-no-rj",
+                       "width": 68,
+                       "height": 68
+                      }
+                     ]
+                    },
+                    "avatarImageSize": "AVATAR_SIZE_M"
+                   }
+                  },
+                  "a11yLabel": "Go to channel NASA",
+                  "rendererContext": {
+                   "commandContext": {
+                    "onTap": {
+                     "innertubeCommand": {
+                      "commandMetadata": {
+                       "webCommandMetadata": {
+                        "url": "/@NASA",
+                        "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                        "rootVe": 3611,
+                        "apiUrl": "/youtubei/v1/browse"
+                       }
+                      },
+                      "browseEndpoint": {
+                       "browseId": "UCLA_DiR1FfKNvjuUpBHmylQ",
+                       "canonicalBaseUrl": "/@NASA"
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "metadata": {
+                 "contentMetadataViewModel": {
+                  "metadataRows": [
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "NASA",
+                       "commandRuns": [
+                        {
+                         "startIndex": 0,
+                         "length": 4,
+                         "onTap": {
+                          "innertubeCommand": {
+                           "commandMetadata": {
+                            "webCommandMetadata": {
+                             "url": "/@NASA",
+                             "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                             "rootVe": 3611,
+                             "apiUrl": "/youtubei/v1/browse"
+                            }
+                           },
+                           "browseEndpoint": {
+                            "browseId": "UCLA_DiR1FfKNvjuUpBHmylQ",
+                            "canonicalBaseUrl": "/@NASA"
+                           }
+                          }
+                         }
+                        }
+                       ],
+                       "styleRuns": [
+                        {
+                         "startIndex": 0,
+                         "length": 4,
+                         "weightLabel": "FONT_WEIGHT_NORMAL"
+                        },
+                        {
+                         "startIndex": 4,
+                         "styleRunExtensions": {
+                          "styleRunColorMapExtension": {
+                           "colorMap": [
+                            {
+                             "key": "USER_INTERFACE_THEME_DARK",
+                             "value": 4289374890
+                            },
+                            {
+                             "key": "USER_INTERFACE_THEME_LIGHT",
+                             "value": 4284506208
+                            }
+                           ]
+                          }
+                         }
+                        }
+                       ],
+                       "attachmentRuns": [
+                        {
+                         "startIndex": 4,
+                         "length": 0,
+                         "element": {
+                          "type": {
+                           "imageType": {
+                            "image": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "CHECK_CIRCLE_FILLED"
+                               },
+                               "width": 14,
+                               "height": 14
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          "properties": {
+                           "layoutProperties": {
+                            "height": {
+                             "value": 14,
+                             "unit": "DIMENSION_UNIT_POINT"
+                            },
+                            "width": {
+                             "value": 14,
+                             "unit": "DIMENSION_UNIT_POINT"
+                            },
+                            "margin": {
+                             "left": {
+                              "value": 4,
+                              "unit": "DIMENSION_UNIT_POINT"
+                             }
+                            }
+                           }
+                          }
+                         },
+                         "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                        }
+                       ]
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "30 waiting"
+                      }
+                     },
+                     {
+                      "text": {
+                       "content": "Scheduled for 12/7/26, 12:30 PM"
+                      }
+                     }
+                    ]
+                   }
+                  ],
+                  "delimiter": " • "
+                 }
+                },
+                "menuButton": {
+                 "buttonViewModel": {
+                  "iconName": "MORE_VERT",
+                  "onTap": {
+                   "innertubeCommand": {
+                    "showSheetCommand": {
+                     "panelLoadingStrategy": {
+                      "inlineContent": {
+                       "sheetViewModel": {
+                        "content": {
+                         "listViewModel": {
+                          "listItems": [
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Add to queue"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "ADD_TO_QUEUE_TAIL"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "sendPost": true
+                                  }
+                                 },
+                                 "signalServiceEndpoint": {
+                                  "signal": "CLIENT_SIGNAL",
+                                  "actions": [
+                                   {
+                                    "addToPlaylistCommand": {
+                                     "openMiniplayer": true,
+                                     "videoId": "sdqmf-ZuWJ4",
+                                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                                     "onCreateListCommand": {
+                                      "commandMetadata": {
+                                       "webCommandMetadata": {
+                                        "sendPost": true,
+                                        "apiUrl": "/youtubei/v1/playlist/create"
+                                       }
+                                      },
+                                      "createPlaylistServiceEndpoint": {
+                                       "videoIds": [
+                                        "sdqmf-ZuWJ4"
+                                       ],
+                                       "params": "CAQ%3D"
+                                      }
+                                     },
+                                     "videoIds": [
+                                      "sdqmf-ZuWJ4"
+                                     ],
+                                     "videoCommand": {
+                                      "commandMetadata": {
+                                       "webCommandMetadata": {
+                                        "url": "/watch?v=sdqmf-ZuWJ4",
+                                        "webPageType": "WEB_PAGE_TYPE_WATCH",
+                                        "rootVe": 3832
+                                       }
+                                      },
+                                      "watchEndpoint": {
+                                       "videoId": "sdqmf-ZuWJ4"
+                                      }
+                                     }
+                                    }
+                                   }
+                                  ]
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           },
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Save to playlist"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "BOOKMARK_BORDER"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "url": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den&hl=en",
+                                   "webPageType": "WEB_PAGE_TYPE_UNKNOWN",
+                                   "rootVe": 83769
+                                  }
+                                 },
+                                 "signInEndpoint": {
+                                  "nextEndpoint": {
+                                   "showSheetCommand": {
+                                    "panelLoadingStrategy": {
+                                     "requestTemplate": {
+                                      "panelId": "PAadd_to_playlist",
+                                      "params": "-gYNCgtzZHFtZi1adVdKNA%3D%3D"
+                                     }
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           },
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Share"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "SHARE"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "sendPost": true,
+                                   "apiUrl": "/youtubei/v1/share/get_share_panel"
+                                  }
+                                 },
+                                 "shareEntityServiceEndpoint": {
+                                  "serializedShareEntity": "CgtzZHFtZi1adVdKNA%3D%3D",
+                                  "commands": [
+                                   {
+                                    "openPopupAction": {
+                                     "popup": {
+                                      "unifiedSharePanelRenderer": {
+                                       "showLoadingSpinner": true
+                                      }
+                                     },
+                                     "popupType": "DIALOG",
+                                     "beReused": true
+                                    }
+                                   }
+                                  ]
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          ]
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "accessibilityText": "More actions",
+                  "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+                  "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                  "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                  "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                 }
+                }
+               }
+              },
+              "contentId": "sdqmf-ZuWJ4",
+              "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+              "rendererContext": {
+               "accessibilityContext": {
+                "label": "First Images from NASA's Nancy Grace Roman Space Telescope (Official NASA Broadcast)"
+               },
+               "commandContext": {
+                "onTap": {
+                 "innertubeCommand": {
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "url": "/watch?v=sdqmf-ZuWJ4&list=UULVLA_DiR1FfKNvjuUpBHmylQ&index=1&pp=iAQB",
+                    "webPageType": "WEB_PAGE_TYPE_WATCH",
+                    "rootVe": 3832
+                   }
+                  },
+                  "watchEndpoint": {
+                   "videoId": "sdqmf-ZuWJ4",
+                   "playlistId": "UULVLA_DiR1FfKNvjuUpBHmylQ",
+                   "index": 0,
+                   "params": "OAI%3D"
+                  }
+                 }
+                }
+               }
+              }
+             }
+            },
+            {
+             "lockupViewModel": {
+              "contentImage": {
+               "thumbnailViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://i.ytimg.com/vi/ROboUHfPUrU/hqdefault.jpg?v=6ada1dd8&sqp=-oaymwEiCKgBEF5IWvKriqkDFQgBFQAAAAAYASUAAMhCPQCAokN4AQ==&rs=AOn4CLBd7EYu2x2J33v3nXqIUkdVNNK17Q",
+                   "width": 168,
+                   "height": 94
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/ROboUHfPUrU/hqdefault.jpg?v=6ada1dd8&sqp=-oaymwEiCMQBEG5IWvKriqkDFQgBFQAAAAAYASUAAMhCPQCAokN4AQ==&rs=AOn4CLDxJxUfx872d6_Q3Xr6lUXQIsnRCg",
+                   "width": 196,
+                   "height": 110
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/ROboUHfPUrU/hqdefault.jpg?v=6ada1dd8&sqp=-oaymwEjCPYBEIoBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLCH8rhNo2Oz-fsOtH7TUIVJ5nd0oQ",
+                   "width": 246,
+                   "height": 138
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/ROboUHfPUrU/hqdefault.jpg?v=6ada1dd8&sqp=-oaymwEjCNACELwBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLD_gmJ3ElvBN8GSoogEXhpyhIAfUg",
+                   "width": 336,
+                   "height": 188
+                  }
+                 ]
+                },
+                "overlays": [
+                 {
+                  "thumbnailBottomOverlayViewModel": {
+                   "badges": [
+                    {
+                     "thumbnailBadgeViewModel": {
+                      "icon": {
+                       "sources": [
+                        {
+                         "clientResource": {
+                          "imageName": "LIVE"
+                         }
+                        }
+                       ]
+                      },
+                      "text": "LIVE",
+                      "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE",
+                      "animationActivationTargetId": "ROboUHfPUrU",
+                      "animationActivationEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+                      "lottieData": {
+                       "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                       "settings": {
+                        "loop": true,
+                        "autoplay": true
+                       }
+                      },
+                      "animatedText": "Now playing",
+                      "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE"
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "thumbnailHoverOverlayToggleActionsViewModel": {
+                   "buttons": [
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "WATCH_LATER",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true,
+                            "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL",
+                           "actions": [
+                            {
+                             "addedVideoId": "ROboUHfPUrU",
+                             "action": "ACTION_ADD_VIDEO"
+                            }
+                           ]
+                          }
+                         }
+                        },
+                        "accessibilityText": "Watch later",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true,
+                            "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL",
+                           "actions": [
+                            {
+                             "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+                             "removedVideoId": "ROboUHfPUrU"
+                            }
+                           ]
+                          }
+                         }
+                        },
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    },
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "ADD_TO_QUEUE_TAIL",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "signalServiceEndpoint": {
+                           "signal": "CLIENT_SIGNAL",
+                           "actions": [
+                            {
+                             "addToPlaylistCommand": {
+                              "openMiniplayer": true,
+                              "videoId": "ROboUHfPUrU",
+                              "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                              "onCreateListCommand": {
+                               "commandMetadata": {
+                                "webCommandMetadata": {
+                                 "sendPost": true,
+                                 "apiUrl": "/youtubei/v1/playlist/create"
+                                }
+                               },
+                               "createPlaylistServiceEndpoint": {
+                                "videoIds": [
+                                 "ROboUHfPUrU"
+                                ],
+                                "params": "CAQ%3D"
+                               }
+                              },
+                              "videoIds": [
+                               "ROboUHfPUrU"
+                              ],
+                              "videoCommand": {
+                               "commandMetadata": {
+                                "webCommandMetadata": {
+                                 "url": "/watch?v=ROboUHfPUrU",
+                                 "webPageType": "WEB_PAGE_TYPE_WATCH",
+                                 "rootVe": 3832
+                                }
+                               },
+                               "watchEndpoint": {
+                                "videoId": "ROboUHfPUrU"
+                               }
+                              }
+                             }
+                            }
+                           ]
+                          }
+                         }
+                        },
+                        "accessibilityText": "Add to queue",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               }
+              },
+              "metadata": {
+               "lockupMetadataViewModel": {
+                "title": {
+                 "content": "Live High-Definition Views from the International Space Station (Official NASA Stream)"
+                },
+                "image": {
+                 "decoratedAvatarViewModel": {
+                  "avatar": {
+                   "avatarViewModel": {
+                    "image": {
+                     "sources": [
+                      {
+                       "url": "https://yt3.ggpht.com/eIf5fNPcIcj9ig-wZBeq4stFy1lgjWTW1nLT5dYlFkHZprZ03QBiMcbpwNMB6XSBjrSFGtAGQg=s68-c-k-c0x00ffffff-no-rj",
+                       "width": 68,
+                       "height": 68
+                      }
+                     ]
+                    },
+                    "avatarImageSize": "AVATAR_SIZE_M"
+                   }
+                  },
+                  "a11yLabel": "Go to channel NASA",
+                  "rendererContext": {
+                   "commandContext": {
+                    "onTap": {
+                     "innertubeCommand": {
+                      "commandMetadata": {
+                       "webCommandMetadata": {
+                        "url": "/@NASA",
+                        "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                        "rootVe": 3611,
+                        "apiUrl": "/youtubei/v1/browse"
+                       }
+                      },
+                      "browseEndpoint": {
+                       "browseId": "UCLA_DiR1FfKNvjuUpBHmylQ",
+                       "canonicalBaseUrl": "/@NASA"
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "metadata": {
+                 "contentMetadataViewModel": {
+                  "metadataRows": [
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "NASA",
+                       "commandRuns": [
+                        {
+                         "startIndex": 0,
+                         "length": 4,
+                         "onTap": {
+                          "innertubeCommand": {
+                           "commandMetadata": {
+                            "webCommandMetadata": {
+                             "url": "/@NASA",
+                             "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                             "rootVe": 3611,
+                             "apiUrl": "/youtubei/v1/browse"
+                            }
+                           },
+                           "browseEndpoint": {
+                            "browseId": "UCLA_DiR1FfKNvjuUpBHmylQ",
+                            "canonicalBaseUrl": "/@NASA"
+                           }
+                          }
+                         }
+                        }
+                       ],
+                       "styleRuns": [
+                        {
+                         "startIndex": 0,
+                         "length": 4,
+                         "weightLabel": "FONT_WEIGHT_NORMAL"
+                        },
+                        {
+                         "startIndex": 4,
+                         "styleRunExtensions": {
+                          "styleRunColorMapExtension": {
+                           "colorMap": [
+                            {
+                             "key": "USER_INTERFACE_THEME_LIGHT",
+                             "value": 4284506208
+                            },
+                            {
+                             "key": "USER_INTERFACE_THEME_DARK",
+                             "value": 4289374890
+                            }
+                           ]
+                          }
+                         }
+                        }
+                       ],
+                       "attachmentRuns": [
+                        {
+                         "startIndex": 4,
+                         "length": 0,
+                         "element": {
+                          "type": {
+                           "imageType": {
+                            "image": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "CHECK_CIRCLE_FILLED"
+                               },
+                               "width": 14,
+                               "height": 14
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          "properties": {
+                           "layoutProperties": {
+                            "height": {
+                             "value": 14,
+                             "unit": "DIMENSION_UNIT_POINT"
+                            },
+                            "width": {
+                             "value": 14,
+                             "unit": "DIMENSION_UNIT_POINT"
+                            },
+                            "margin": {
+                             "left": {
+                              "value": 4,
+                              "unit": "DIMENSION_UNIT_POINT"
+                             }
+                            }
+                           }
+                          }
+                         },
+                         "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                        }
+                       ]
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "114 watching"
+                      }
+                     }
+                    ]
+                   }
+                  ],
+                  "delimiter": " • "
+                 }
+                },
+                "menuButton": {
+                 "buttonViewModel": {
+                  "iconName": "MORE_VERT",
+                  "onTap": {
+                   "innertubeCommand": {
+                    "showSheetCommand": {
+                     "panelLoadingStrategy": {
+                      "inlineContent": {
+                       "sheetViewModel": {
+                        "content": {
+                         "listViewModel": {
+                          "listItems": [
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Add to queue"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "ADD_TO_QUEUE_TAIL"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "sendPost": true
+                                  }
+                                 },
+                                 "signalServiceEndpoint": {
+                                  "signal": "CLIENT_SIGNAL",
+                                  "actions": [
+                                   {
+                                    "addToPlaylistCommand": {
+                                     "openMiniplayer": true,
+                                     "videoId": "ROboUHfPUrU",
+                                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                                     "onCreateListCommand": {
+                                      "commandMetadata": {
+                                       "webCommandMetadata": {
+                                        "sendPost": true,
+                                        "apiUrl": "/youtubei/v1/playlist/create"
+                                       }
+                                      },
+                                      "createPlaylistServiceEndpoint": {
+                                       "videoIds": [
+                                        "ROboUHfPUrU"
+                                       ],
+                                       "params": "CAQ%3D"
+                                      }
+                                     },
+                                     "videoIds": [
+                                      "ROboUHfPUrU"
+                                     ],
+                                     "videoCommand": {
+                                      "commandMetadata": {
+                                       "webCommandMetadata": {
+                                        "url": "/watch?v=ROboUHfPUrU",
+                                        "webPageType": "WEB_PAGE_TYPE_WATCH",
+                                        "rootVe": 3832
+                                       }
+                                      },
+                                      "watchEndpoint": {
+                                       "videoId": "ROboUHfPUrU"
+                                      }
+                                     }
+                                    }
+                                   }
+                                  ]
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           },
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Save to playlist"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "BOOKMARK_BORDER"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "url": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den&hl=en",
+                                   "webPageType": "WEB_PAGE_TYPE_UNKNOWN",
+                                   "rootVe": 83769
+                                  }
+                                 },
+                                 "signInEndpoint": {
+                                  "nextEndpoint": {
+                                   "showSheetCommand": {
+                                    "panelLoadingStrategy": {
+                                     "requestTemplate": {
+                                      "panelId": "PAadd_to_playlist",
+                                      "params": "-gYNCgtST2JvVUhmUFVyVQ%3D%3D"
+                                     }
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           },
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Share"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "SHARE"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "sendPost": true,
+                                   "apiUrl": "/youtubei/v1/share/get_share_panel"
+                                  }
+                                 },
+                                 "shareEntityServiceEndpoint": {
+                                  "serializedShareEntity": "CgtST2JvVUhmUFVyVQ%3D%3D",
+                                  "commands": [
+                                   {
+                                    "openPopupAction": {
+                                     "popup": {
+                                      "unifiedSharePanelRenderer": {
+                                       "showLoadingSpinner": true
+                                      }
+                                     },
+                                     "popupType": "DIALOG",
+                                     "beReused": true
+                                    }
+                                   }
+                                  ]
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          ]
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "accessibilityText": "More actions",
+                  "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+                  "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                  "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                  "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                 }
+                }
+               }
+              },
+              "contentId": "ROboUHfPUrU",
+              "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+              "rendererContext": {
+               "accessibilityContext": {
+                "label": "Live High-Definition Views from the International Space Station (Official NASA Stream)"
+               },
+               "commandContext": {
+                "onTap": {
+                 "innertubeCommand": {
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "url": "/watch?v=ROboUHfPUrU&list=UULVLA_DiR1FfKNvjuUpBHmylQ&index=13&pp=iAQB0gcJCagIAYcqIYzv",
+                    "webPageType": "WEB_PAGE_TYPE_WATCH",
+                    "rootVe": 3832
+                   }
+                  },
+                  "watchEndpoint": {
+                   "videoId": "ROboUHfPUrU",
+                   "playlistId": "UULVLA_DiR1FfKNvjuUpBHmylQ",
+                   "index": 12,
+                   "params": "OAI%3D"
+                  }
+                 }
+                }
+               }
+              }
+             }
+            },
+            {
+             "lockupViewModel": {
+              "contentImage": {
+               "thumbnailViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://i.ytimg.com/vi/OcSLIfTf4uY/hqdefault.jpg?sqp=-oaymwEiCKgBEF5IWvKriqkDFQgBFQAAAAAYASUAAMhCPQCAokN4AQ==&rs=AOn4CLBp8WWr3MDeU9JBIAUKtczRFE3k3w",
+                   "width": 168,
+                   "height": 94
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/OcSLIfTf4uY/hqdefault.jpg?sqp=-oaymwEiCMQBEG5IWvKriqkDFQgBFQAAAAAYASUAAMhCPQCAokN4AQ==&rs=AOn4CLCrE5GfayTGtfuAdoPq9lAFD-SKQQ",
+                   "width": 196,
+                   "height": 110
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/OcSLIfTf4uY/hqdefault.jpg?sqp=-oaymwEjCPYBEIoBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLAl8fX94TCdDOaOr0we0mplEGpYMw",
+                   "width": 246,
+                   "height": 138
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/OcSLIfTf4uY/hqdefault.jpg?sqp=-oaymwEjCNACELwBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLAYQU5r01IW8pDjh9MBqQ8H7e1E-w",
+                   "width": 336,
+                   "height": 188
+                  }
+                 ]
+                },
+                "overlays": [
+                 {
+                  "thumbnailBottomOverlayViewModel": {
+                   "badges": [
+                    {
+                     "thumbnailBadgeViewModel": {
+                      "text": "1:51:18",
+                      "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                      "animationActivationTargetId": "OcSLIfTf4uY",
+                      "animationActivationEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+                      "lottieData": {
+                       "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                       "settings": {
+                        "loop": true,
+                        "autoplay": true
+                       }
+                      },
+                      "animatedText": "Now playing",
+                      "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+                      "rendererContext": {
+                       "accessibilityContext": {
+                        "label": "1 hour, 51 minutes, 18 seconds"
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "thumbnailHoverOverlayToggleActionsViewModel": {
+                   "buttons": [
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "WATCH_LATER",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true,
+                            "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL",
+                           "actions": [
+                            {
+                             "addedVideoId": "OcSLIfTf4uY",
+                             "action": "ACTION_ADD_VIDEO"
+                            }
+                           ]
+                          }
+                         }
+                        },
+                        "accessibilityText": "Watch later",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true,
+                            "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL",
+                           "actions": [
+                            {
+                             "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+                             "removedVideoId": "OcSLIfTf4uY"
+                            }
+                           ]
+                          }
+                         }
+                        },
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    },
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "ADD_TO_QUEUE_TAIL",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "signalServiceEndpoint": {
+                           "signal": "CLIENT_SIGNAL",
+                           "actions": [
+                            {
+                             "addToPlaylistCommand": {
+                              "openMiniplayer": true,
+                              "videoId": "OcSLIfTf4uY",
+                              "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                              "onCreateListCommand": {
+                               "commandMetadata": {
+                                "webCommandMetadata": {
+                                 "sendPost": true,
+                                 "apiUrl": "/youtubei/v1/playlist/create"
+                                }
+                               },
+                               "createPlaylistServiceEndpoint": {
+                                "videoIds": [
+                                 "OcSLIfTf4uY"
+                                ],
+                                "params": "CAQ%3D"
+                               }
+                              },
+                              "videoIds": [
+                               "OcSLIfTf4uY"
+                              ],
+                              "videoCommand": {
+                               "commandMetadata": {
+                                "webCommandMetadata": {
+                                 "url": "/watch?v=OcSLIfTf4uY",
+                                 "webPageType": "WEB_PAGE_TYPE_WATCH",
+                                 "rootVe": 3832
+                                }
+                               },
+                               "watchEndpoint": {
+                                "videoId": "OcSLIfTf4uY"
+                               }
+                              }
+                             }
+                            }
+                           ]
+                          }
+                         }
+                        },
+                        "accessibilityText": "Add to queue",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               }
+              },
+              "metadata": {
+               "lockupMetadataViewModel": {
+                "title": {
+                 "content": "NASA’s Northrop Grumman Commercial Resupply Services 25 Rendezvous and Capture"
+                },
+                "image": {
+                 "decoratedAvatarViewModel": {
+                  "avatar": {
+                   "avatarViewModel": {
+                    "image": {
+                     "sources": [
+                      {
+                       "url": "https://yt3.ggpht.com/eIf5fNPcIcj9ig-wZBeq4stFy1lgjWTW1nLT5dYlFkHZprZ03QBiMcbpwNMB6XSBjrSFGtAGQg=s68-c-k-c0x00ffffff-no-rj",
+                       "width": 68,
+                       "height": 68
+                      }
+                     ]
+                    },
+                    "avatarImageSize": "AVATAR_SIZE_M"
+                   }
+                  },
+                  "a11yLabel": "Go to channel NASA",
+                  "rendererContext": {
+                   "commandContext": {
+                    "onTap": {
+                     "innertubeCommand": {
+                      "commandMetadata": {
+                       "webCommandMetadata": {
+                        "url": "/@NASA",
+                        "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                        "rootVe": 3611,
+                        "apiUrl": "/youtubei/v1/browse"
+                       }
+                      },
+                      "browseEndpoint": {
+                       "browseId": "UCLA_DiR1FfKNvjuUpBHmylQ",
+                       "canonicalBaseUrl": "/@NASA"
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "metadata": {
+                 "contentMetadataViewModel": {
+                  "metadataRows": [
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "NASA",
+                       "commandRuns": [
+                        {
+                         "startIndex": 0,
+                         "length": 4,
+                         "onTap": {
+                          "innertubeCommand": {
+                           "commandMetadata": {
+                            "webCommandMetadata": {
+                             "url": "/@NASA",
+                             "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                             "rootVe": 3611,
+                             "apiUrl": "/youtubei/v1/browse"
+                            }
+                           },
+                           "browseEndpoint": {
+                            "browseId": "UCLA_DiR1FfKNvjuUpBHmylQ",
+                            "canonicalBaseUrl": "/@NASA"
+                           }
+                          }
+                         }
+                        }
+                       ],
+                       "styleRuns": [
+                        {
+                         "startIndex": 0,
+                         "length": 4,
+                         "weightLabel": "FONT_WEIGHT_NORMAL"
+                        },
+                        {
+                         "startIndex": 4,
+                         "styleRunExtensions": {
+                          "styleRunColorMapExtension": {
+                           "colorMap": [
+                            {
+                             "key": "USER_INTERFACE_THEME_DARK",
+                             "value": 4289374890
+                            },
+                            {
+                             "key": "USER_INTERFACE_THEME_LIGHT",
+                             "value": 4284506208
+                            }
+                           ]
+                          }
+                         }
+                        }
+                       ],
+                       "attachmentRuns": [
+                        {
+                         "startIndex": 4,
+                         "length": 0,
+                         "element": {
+                          "type": {
+                           "imageType": {
+                            "image": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "CHECK_CIRCLE_FILLED"
+                               },
+                               "width": 14,
+                               "height": 14
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          "properties": {
+                           "layoutProperties": {
+                            "height": {
+                             "value": 14,
+                             "unit": "DIMENSION_UNIT_POINT"
+                            },
+                            "width": {
+                             "value": 14,
+                             "unit": "DIMENSION_UNIT_POINT"
+                            },
+                            "margin": {
+                             "left": {
+                              "value": 4,
+                              "unit": "DIMENSION_UNIT_POINT"
+                             }
+                            }
+                           }
+                          }
+                         },
+                         "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                        }
+                       ]
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "77K views"
+                      }
+                     },
+                     {
+                      "text": {
+                       "content": "Streamed 3 days ago"
+                      },
+                      "accessibilityLabel": "Streamed 3 days ago"
+                     }
+                    ]
+                   }
+                  ],
+                  "delimiter": " • "
+                 }
+                },
+                "menuButton": {
+                 "buttonViewModel": {
+                  "iconName": "MORE_VERT",
+                  "onTap": {
+                   "innertubeCommand": {
+                    "showSheetCommand": {
+                     "panelLoadingStrategy": {
+                      "inlineContent": {
+                       "sheetViewModel": {
+                        "content": {
+                         "listViewModel": {
+                          "listItems": [
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Add to queue"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "ADD_TO_QUEUE_TAIL"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "sendPost": true
+                                  }
+                                 },
+                                 "signalServiceEndpoint": {
+                                  "signal": "CLIENT_SIGNAL",
+                                  "actions": [
+                                   {
+                                    "addToPlaylistCommand": {
+                                     "openMiniplayer": true,
+                                     "videoId": "OcSLIfTf4uY",
+                                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                                     "onCreateListCommand": {
+                                      "commandMetadata": {
+                                       "webCommandMetadata": {
+                                        "sendPost": true,
+                                        "apiUrl": "/youtubei/v1/playlist/create"
+                                       }
+                                      },
+                                      "createPlaylistServiceEndpoint": {
+                                       "videoIds": [
+                                        "OcSLIfTf4uY"
+                                       ],
+                                       "params": "CAQ%3D"
+                                      }
+                                     },
+                                     "videoIds": [
+                                      "OcSLIfTf4uY"
+                                     ],
+                                     "videoCommand": {
+                                      "commandMetadata": {
+                                       "webCommandMetadata": {
+                                        "url": "/watch?v=OcSLIfTf4uY",
+                                        "webPageType": "WEB_PAGE_TYPE_WATCH",
+                                        "rootVe": 3832
+                                       }
+                                      },
+                                      "watchEndpoint": {
+                                       "videoId": "OcSLIfTf4uY"
+                                      }
+                                     }
+                                    }
+                                   }
+                                  ]
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           },
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Save to playlist"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "BOOKMARK_BORDER"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "url": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den&hl=en",
+                                   "webPageType": "WEB_PAGE_TYPE_UNKNOWN",
+                                   "rootVe": 83769
+                                  }
+                                 },
+                                 "signInEndpoint": {
+                                  "nextEndpoint": {
+                                   "showSheetCommand": {
+                                    "panelLoadingStrategy": {
+                                     "requestTemplate": {
+                                      "panelId": "PAadd_to_playlist",
+                                      "params": "-gYNCgtPY1NMSWZUZjR1WQ%3D%3D"
+                                     }
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           },
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Share"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "SHARE"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "sendPost": true,
+                                   "apiUrl": "/youtubei/v1/share/get_share_panel"
+                                  }
+                                 },
+                                 "shareEntityServiceEndpoint": {
+                                  "serializedShareEntity": "CgtPY1NMSWZUZjR1WQ%3D%3D",
+                                  "commands": [
+                                   {
+                                    "openPopupAction": {
+                                     "popup": {
+                                      "unifiedSharePanelRenderer": {
+                                       "showLoadingSpinner": true
+                                      }
+                                     },
+                                     "popupType": "DIALOG",
+                                     "beReused": true
+                                    }
+                                   }
+                                  ]
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          ]
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "accessibilityText": "More actions",
+                  "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+                  "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                  "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                  "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                 }
+                }
+               }
+              },
+              "contentId": "OcSLIfTf4uY",
+              "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+              "rendererContext": {
+               "accessibilityContext": {
+                "label": "NASA’s Northrop Grumman Commercial Resupply Services 25 Rendezvous and Capture 1 hour, 51 minutes"
+               },
+               "commandContext": {
+                "onTap": {
+                 "innertubeCommand": {
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "url": "/watch?v=OcSLIfTf4uY&list=UULVLA_DiR1FfKNvjuUpBHmylQ&index=2&pp=iAQB",
+                    "webPageType": "WEB_PAGE_TYPE_WATCH",
+                    "rootVe": 3832
+                   }
+                  },
+                  "watchEndpoint": {
+                   "videoId": "OcSLIfTf4uY",
+                   "playlistId": "UULVLA_DiR1FfKNvjuUpBHmylQ",
+                   "index": 1,
+                   "params": "OAI%3D"
+                  }
+                 }
+                }
+               }
+              }
+             }
+            },
+            {
+             "lockupViewModel": {
+              "contentImage": {
+               "collectionThumbnailViewModel": {
+                "primaryThumbnail": {
+                 "thumbnailViewModel": {
+                  "image": {
+                   "sources": [
+                    {
+                     "url": "https://i.ytimg.com/vi/SzXRVyrazYs/hqdefault.jpg?v=6ae372b4&sqp=-oaymwEiCKgBEF5IWvKriqkDFQgBFQAAAAAYASUAAMhCPQCAokN4AQ==&rs=AOn4CLDviYtqtMk5TbkHz9mknIBblFndkw",
+                     "width": 168,
+                     "height": 94
+                    },
+                    {
+                     "url": "https://i.ytimg.com/vi/SzXRVyrazYs/hqdefault.jpg?v=6ae372b4&sqp=-oaymwEiCMQBEG5IWvKriqkDFQgBFQAAAAAYASUAAMhCPQCAokN4AQ==&rs=AOn4CLDRZdD9BJ4u4mNEyJmQzy995Ooi0g",
+                     "width": 196,
+                     "height": 110
+                    },
+                    {
+                     "url": "https://i.ytimg.com/vi/SzXRVyrazYs/hqdefault.jpg?v=6ae372b4&sqp=-oaymwEjCPYBEIoBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLADSqIyKYDSG1lieEf2AnMSnkqh6w",
+                     "width": 246,
+                     "height": 138
+                    },
+                    {
+                     "url": "https://i.ytimg.com/vi/SzXRVyrazYs/hqdefault.jpg?v=6ae372b4&sqp=-oaymwEjCNACELwBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLD-JuhYHCQ8xp1VJEdpIefUOsYeqA",
+                     "width": 336,
+                     "height": 188
+                    }
+                   ]
+                  },
+                  "overlays": [
+                   {
+                    "thumbnailBottomOverlayViewModel": {
+                     "badges": [
+                      {
+                       "thumbnailBadgeViewModel": {
+                        "icon": {
+                         "sources": [
+                          {
+                           "clientResource": {
+                            "imageName": "LIVE"
+                           }
+                          }
+                         ]
+                        },
+                        "text": "STATION",
+                        "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE",
+                        "animationActivationTargetId": "SzXRVyrazYs",
+                        "animationActivationEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+                        "lottieData": {
+                         "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                         "settings": {
+                          "loop": true,
+                          "autoplay": true
+                         }
+                        },
+                        "animatedText": "Now playing",
+                        "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE"
+                       }
+                      }
+                     ]
+                    }
+                   },
+                   {
+                    "thumbnailHoverOverlayToggleActionsViewModel": {
+                     "buttons": [
+                      {
+                       "toggleButtonViewModel": {
+                        "defaultButtonViewModel": {
+                         "buttonViewModel": {
+                          "iconName": "WATCH_LATER",
+                          "onTap": {
+                           "innertubeCommand": {
+                            "commandMetadata": {
+                             "webCommandMetadata": {
+                              "sendPost": true,
+                              "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                             }
+                            },
+                            "playlistEditEndpoint": {
+                             "playlistId": "WL",
+                             "actions": [
+                              {
+                               "addedVideoId": "SzXRVyrazYs",
+                               "action": "ACTION_ADD_VIDEO"
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          "accessibilityText": "Watch later",
+                          "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                          "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                          "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                          "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                         }
+                        },
+                        "toggledButtonViewModel": {
+                         "buttonViewModel": {
+                          "iconName": "CHECK",
+                          "onTap": {
+                           "innertubeCommand": {
+                            "commandMetadata": {
+                             "webCommandMetadata": {
+                              "sendPost": true,
+                              "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                             }
+                            },
+                            "playlistEditEndpoint": {
+                             "playlistId": "WL",
+                             "actions": [
+                              {
+                               "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+                               "removedVideoId": "SzXRVyrazYs"
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          "accessibilityText": "Added",
+                          "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                          "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                          "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                          "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                         }
+                        },
+                        "isToggled": false
+                       }
+                      },
+                      {
+                       "toggleButtonViewModel": {
+                        "defaultButtonViewModel": {
+                         "buttonViewModel": {
+                          "iconName": "ADD_TO_QUEUE_TAIL",
+                          "onTap": {
+                           "innertubeCommand": {
+                            "commandMetadata": {
+                             "webCommandMetadata": {
+                              "sendPost": true
+                             }
+                            },
+                            "signalServiceEndpoint": {
+                             "signal": "CLIENT_SIGNAL",
+                             "actions": [
+                              {
+                               "addToPlaylistCommand": {
+                                "openMiniplayer": true,
+                                "videoId": "SzXRVyrazYs",
+                                "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                                "onCreateListCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "sendPost": true,
+                                   "apiUrl": "/youtubei/v1/playlist/create"
+                                  }
+                                 },
+                                 "createPlaylistServiceEndpoint": {
+                                  "videoIds": [
+                                   "SzXRVyrazYs"
+                                  ],
+                                  "params": "CAQ%3D"
+                                 }
+                                },
+                                "videoIds": [
+                                 "SzXRVyrazYs"
+                                ],
+                                "videoCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "url": "/watch?v=SzXRVyrazYs",
+                                   "webPageType": "WEB_PAGE_TYPE_WATCH",
+                                   "rootVe": 3832
+                                  }
+                                 },
+                                 "watchEndpoint": {
+                                  "videoId": "SzXRVyrazYs"
+                                 }
+                                }
+                               }
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          "accessibilityText": "Add to queue",
+                          "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                          "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                          "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                          "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                         }
+                        },
+                        "toggledButtonViewModel": {
+                         "buttonViewModel": {
+                          "iconName": "CHECK",
+                          "accessibilityText": "Added",
+                          "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                          "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                          "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                          "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                         }
+                        },
+                        "isToggled": false
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                }
+               }
+              },
+              "metadata": {
+               "lockupMetadataViewModel": {
+                "title": {
+                 "content": "24/7 deep sleep music 🌌 calm ambient to sleep & dream to"
+                },
+                "image": {
+                 "decoratedAvatarViewModel": {
+                  "avatar": {
+                   "avatarViewModel": {
+                    "image": {
+                     "sources": [
+                      {
+                       "url": "https://yt3.ggpht.com/REcZL_LGu0DaDaC-G7VIbN0uE_5l-i_dw6ZvOETRnY3pRhUmfkOq6C1MLephPZkV4VSzQAhEi_4=s88-c-k-c0x00ffffff-no-rj",
+                       "width": 68,
+                       "height": 68
+                      }
+                     ]
+                    },
+                    "avatarImageSize": "AVATAR_SIZE_M"
+                   }
+                  },
+                  "a11yLabel": "Go to channel Lofi Girl",
+                  "rendererContext": {
+                   "commandContext": {
+                    "onTap": {
+                     "innertubeCommand": {
+                      "commandMetadata": {
+                       "webCommandMetadata": {
+                        "url": "/channel/UCSJ4gkVC6NrvII8umztf0Ow",
+                        "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                        "rootVe": 3611,
+                        "apiUrl": "/youtubei/v1/browse"
+                       }
+                      },
+                      "browseEndpoint": {
+                       "browseId": "UCSJ4gkVC6NrvII8umztf0Ow"
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "metadata": {
+                 "contentMetadataViewModel": {
+                  "metadataRows": [
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "Lofi Girl",
+                       "commandRuns": [
+                        {
+                         "startIndex": 0,
+                         "length": 9,
+                         "onTap": {
+                          "innertubeCommand": {
+                           "commandMetadata": {
+                            "webCommandMetadata": {
+                             "url": "/channel/UCSJ4gkVC6NrvII8umztf0Ow",
+                             "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                             "rootVe": 3611,
+                             "apiUrl": "/youtubei/v1/browse"
+                            }
+                           },
+                           "browseEndpoint": {
+                            "browseId": "UCSJ4gkVC6NrvII8umztf0Ow",
+                            "canonicalBaseUrl": "/channel/UCSJ4gkVC6NrvII8umztf0Ow"
+                           }
+                          }
+                         }
+                        }
+                       ],
+                       "styleRuns": [
+                        {
+                         "startIndex": 0,
+                         "length": 9,
+                         "weightLabel": "FONT_WEIGHT_NORMAL"
+                        },
+                        {
+                         "startIndex": 9,
+                         "styleRunExtensions": {
+                          "styleRunColorMapExtension": {
+                           "colorMap": [
+                            {
+                             "key": "USER_INTERFACE_THEME_DARK",
+                             "value": 4289374890
+                            },
+                            {
+                             "key": "USER_INTERFACE_THEME_LIGHT",
+                             "value": 4284506208
+                            }
+                           ]
+                          }
+                         }
+                        }
+                       ],
+                       "attachmentRuns": [
+                        {
+                         "startIndex": 9,
+                         "length": 0,
+                         "element": {
+                          "type": {
+                           "imageType": {
+                            "image": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "AUDIO_BADGE"
+                               },
+                               "width": 14,
+                               "height": 14
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          "properties": {
+                           "layoutProperties": {
+                            "height": {
+                             "value": 14,
+                             "unit": "DIMENSION_UNIT_POINT"
+                            },
+                            "width": {
+                             "value": 14,
+                             "unit": "DIMENSION_UNIT_POINT"
+                            },
+                            "margin": {
+                             "left": {
+                              "value": 4,
+                              "unit": "DIMENSION_UNIT_POINT"
+                             }
+                            }
+                           }
+                          }
+                         },
+                         "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                        }
+                       ]
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "217 watching"
+                      }
+                     }
+                    ]
+                   }
+                  ],
+                  "delimiter": " • "
+                 }
+                },
+                "menuButton": {
+                 "buttonViewModel": {
+                  "iconName": "MORE_VERT",
+                  "onTap": {
+                   "innertubeCommand": {
+                    "showSheetCommand": {
+                     "panelLoadingStrategy": {
+                      "inlineContent": {
+                       "sheetViewModel": {
+                        "content": {
+                         "listViewModel": {
+                          "listItems": [
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Add to queue"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "ADD_TO_QUEUE_TAIL"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "sendPost": true
+                                  }
+                                 },
+                                 "signalServiceEndpoint": {
+                                  "signal": "CLIENT_SIGNAL",
+                                  "actions": [
+                                   {
+                                    "addToPlaylistCommand": {
+                                     "openMiniplayer": true,
+                                     "videoId": "SzXRVyrazYs",
+                                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                                     "onCreateListCommand": {
+                                      "commandMetadata": {
+                                       "webCommandMetadata": {
+                                        "sendPost": true,
+                                        "apiUrl": "/youtubei/v1/playlist/create"
+                                       }
+                                      },
+                                      "createPlaylistServiceEndpoint": {
+                                       "videoIds": [
+                                        "SzXRVyrazYs"
+                                       ],
+                                       "params": "CAQ%3D"
+                                      }
+                                     },
+                                     "videoIds": [
+                                      "SzXRVyrazYs"
+                                     ],
+                                     "videoCommand": {
+                                      "commandMetadata": {
+                                       "webCommandMetadata": {
+                                        "url": "/watch?v=SzXRVyrazYs",
+                                        "webPageType": "WEB_PAGE_TYPE_WATCH",
+                                        "rootVe": 3832
+                                       }
+                                      },
+                                      "watchEndpoint": {
+                                       "videoId": "SzXRVyrazYs"
+                                      }
+                                     }
+                                    }
+                                   }
+                                  ]
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           },
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Save to playlist"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "BOOKMARK_BORDER"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "url": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den&hl=en",
+                                   "webPageType": "WEB_PAGE_TYPE_UNKNOWN",
+                                   "rootVe": 83769
+                                  }
+                                 },
+                                 "signInEndpoint": {
+                                  "nextEndpoint": {
+                                   "showSheetCommand": {
+                                    "panelLoadingStrategy": {
+                                     "requestTemplate": {
+                                      "panelId": "PAadd_to_playlist",
+                                      "params": "-gYNCgtTelhSVnlyYXpZcw%3D%3D"
+                                     }
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           },
+                           {
+                            "listItemViewModel": {
+                             "title": {
+                              "content": "Share"
+                             },
+                             "leadingImage": {
+                              "sources": [
+                               {
+                                "clientResource": {
+                                 "imageName": "SHARE"
+                                }
+                               }
+                              ]
+                             },
+                             "rendererContext": {
+                              "commandContext": {
+                               "onTap": {
+                                "innertubeCommand": {
+                                 "commandMetadata": {
+                                  "webCommandMetadata": {
+                                   "sendPost": true,
+                                   "apiUrl": "/youtubei/v1/share/get_share_panel"
+                                  }
+                                 },
+                                 "shareEntityServiceEndpoint": {
+                                  "serializedShareEntity": "CgtTelhSVnlyYXpZcw%3D%3D",
+                                  "commands": [
+                                   {
+                                    "openPopupAction": {
+                                     "popup": {
+                                      "unifiedSharePanelRenderer": {
+                                       "showLoadingSpinner": true
+                                      }
+                                     },
+                                     "popupType": "DIALOG",
+                                     "beReused": true
+                                    }
+                                   }
+                                  ]
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          ]
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "accessibilityText": "More actions",
+                  "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+                  "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                  "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                  "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                 }
+                }
+               }
+              },
+              "contentId": "SzXRVyrazYs",
+              "contentType": "LOCKUP_CONTENT_TYPE_STATION",
+              "rendererContext": {
+               "accessibilityContext": {
+                "label": "24/7 deep sleep music 🌌 calm ambient to sleep & dream to"
+               },
+               "commandContext": {
+                "onTap": {
+                 "innertubeCommand": {
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "url": "/watch?v=SzXRVyrazYs&list=UULVSJ4gkVC6NrvII8umztf0Ow&index=2&pp=iAQB",
+                    "webPageType": "WEB_PAGE_TYPE_WATCH",
+                    "rootVe": 3832
+                   }
+                  },
+                  "watchEndpoint": {
+                   "videoId": "SzXRVyrazYs",
+                   "playlistId": "UULVSJ4gkVC6NrvII8umztf0Ow",
+                   "index": 1,
+                   "params": "OAI%3D"
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           ],
+           "targetId": "UULVLA_DiR1FfKNvjuUpBHmylQ"
+          }
+         }
+        ],
+        "sectionListLayoutConfiguration": {
+         "layoutConfiguration": {
+          "responsiveContainerConfiguration": {
+           "responsiveSize": "RESPONSIVE_SIZE_COMPACT",
+           "responsiveMap": [
+            {
+             "containerSize": "CONTAINER_SIZE_NARROW",
+             "containerType": "CONTAINER_TYPE_VERTICAL_LIST",
+             "maxWidth": 599,
+             "minColumnSize": 310,
+             "minColumnCount": 1,
+             "maxColumnCount": 1,
+             "spacingConfiguration": {
+              "columnGap": 12,
+              "rowGap": 12,
+              "containerMarginTop": 12,
+              "containerMarginBottom": 12,
+              "containerMarginStart": 12,
+              "containerMarginEnd": 12
+             },
+             "columnMultiplier": 1,
+             "columnAdder": 0
+            },
+            {
+             "containerSize": "CONTAINER_SIZE_MEDIUM",
+             "containerType": "CONTAINER_TYPE_VERTICAL_LIST",
+             "maxWidth": 1023,
+             "minColumnSize": 310,
+             "minColumnCount": 1,
+             "maxColumnCount": 1,
+             "spacingConfiguration": {
+              "columnGap": 12,
+              "rowGap": 12,
+              "containerMarginTop": 16,
+              "containerMarginBottom": 16,
+              "containerMarginStart": 16,
+              "containerMarginEnd": 16
+             },
+             "columnMultiplier": 1,
+             "columnAdder": 0
+            },
+            {
+             "containerSize": "CONTAINER_SIZE_WIDE",
+             "containerType": "CONTAINER_TYPE_VERTICAL_LIST",
+             "maxWidth": 2047,
+             "minColumnSize": 310,
+             "minColumnCount": 1,
+             "maxColumnCount": 1,
+             "spacingConfiguration": {
+              "columnGap": 12,
+              "rowGap": 12,
+              "containerMarginTop": 16,
+              "containerMarginBottom": 16,
+              "containerMarginStart": 16,
+              "containerMarginEnd": 16
+             },
+             "columnMultiplier": 1,
+             "columnAdder": 0
+            }
+           ]
+          }
+         }
+        },
+        "webComponentHint": {
+         "componentVersion": "WEB_COMPONENT_VERSION_SHARED"
+        }
+       }
+      },
+      "tabIdentifier": "PL"
+     }
+    }
+   ]
+  }
+ }
+}

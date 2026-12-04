@@ -56,6 +56,61 @@
     return order === 'oldest' ? ids.reverse() : ids;
   }
 
+  const DURATION_RE = /^\d{1,2}(:\d{2}){1,2}$/;
+
+  function hasDurationBadge(node) {
+    if (!node || typeof node !== 'object') return false;
+    if (node.thumbnailBadgeViewModel && DURATION_RE.test(node.thumbnailBadgeViewModel.text || '')) return true;
+    return Object.values(node).some(hasDurationBadge);
+  }
+
+  function findToken(node) {
+    if (!node || typeof node !== 'object') return null;
+    if (node.continuationCommand && typeof node.continuationCommand.token === 'string') {
+      return node.continuationCommand.token;
+    }
+    for (const v of Object.values(node)) {
+      const t = findToken(v);
+      if (t) return t;
+    }
+    return null;
+  }
+
+  function extractPlaylistPage(json) {
+    const items = [];
+    let continuation = null;
+    const walk = (node) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (node.lockupViewModel) {
+        const lv = node.lockupViewModel;
+        if (lv.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO' && lv.contentId) {
+          items.push({ id: lv.contentId, playable: hasDurationBadge(lv.contentImage) });
+        }
+        return;
+      }
+      if (node.shortsLockupViewModel) {
+        const id = node.shortsLockupViewModel.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId;
+        if (id) items.push({ id, playable: true });
+        return;
+      }
+      if (node.playlistVideoRenderer) {
+        const r = node.playlistVideoRenderer;
+        if (r.videoId) items.push({ id: r.videoId, playable: r.isPlayable !== false && !r.upcomingEventData });
+        return;
+      }
+      const cont = node.continuationItemViewModel || node.continuationItemRenderer;
+      if (cont) {
+        continuation = continuation || findToken(cont);
+        return;
+      }
+      Object.values(node).forEach(walk);
+    };
+    walk(json.contents);
+    walk(json.onResponseReceivedActions);
+    return { items, continuation };
+  }
+
   function progressKey(channelId, kinds, order) {
     return `ycp:progress:${channelId}:${[...kinds].sort().join('+')}:${order}`;
   }
@@ -81,6 +136,7 @@
       playlistIdFor,
       planFetch,
       buildQueue,
+      extractPlaylistPage,
       progressKey,
       resumeIndex,
       decideOnWatch,

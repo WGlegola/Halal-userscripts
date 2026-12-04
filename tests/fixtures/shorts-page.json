@@ -1,0 +1,447 @@
+{
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "selected": true,
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "itemSectionRenderer": {
+           "contents": [
+            {
+             "richGridRenderer": {
+              "contents": [
+               {
+                "richItemRenderer": {
+                 "content": {
+                  "shortsLockupViewModel": {
+                   "entityId": "46F8FF5D3E804B8F",
+                   "accessibilityText": "This Rock is Made of Asbestos…, 107 thousand views - play Short",
+                   "onTap": {
+                    "innertubeCommand": {
+                     "commandMetadata": {
+                      "webCommandMetadata": {
+                       "url": "/shorts/Cg6ROOBmBOk",
+                       "webPageType": "WEB_PAGE_TYPE_SHORTS",
+                       "rootVe": 37414
+                      }
+                     },
+                     "reelWatchEndpoint": {
+                      "videoId": "Cg6ROOBmBOk",
+                      "playlistId": "UUSHHnyfMqiRRG1u-2MsSQLbXA",
+                      "thumbnail": {
+                       "thumbnails": [
+                        {
+                         "url": "https://i.ytimg.com/vi/Cg6ROOBmBOk/frame0.jpg",
+                         "width": 1080,
+                         "height": 1920
+                        }
+                       ],
+                       "isOriginalAspectRatio": true
+                      },
+                      "overlay": {
+                       "reelPlayerOverlayRenderer": {
+                        "style": "REEL_PLAYER_OVERLAY_STYLE_SHORTS",
+                        "reelPlayerNavigationModel": "REEL_PLAYER_NAVIGATION_MODEL_UNSPECIFIED"
+                       }
+                      },
+                      "params": "CCcwAroBGFVDSG55Zk1xaVJSRzF1LTJNc1NRTGJYQQ%3D%3D",
+                      "sequenceProvider": "REEL_WATCH_SEQUENCE_PROVIDER_RPC",
+                      "sequenceParams": "KgIYJ4oBKyopChpVVVNISG55Zk1xaVJSRzF1LTJNc1NRTGJYQRILQ2c2Uk9PQm1CT2uQAQQ%3D"
+                     }
+                    }
+                   },
+                   "menuOnTap": {
+                    "innertubeCommand": {
+                     "showSheetCommand": {
+                      "panelLoadingStrategy": {
+                       "inlineContent": {
+                        "sheetViewModel": {
+                         "content": {
+                          "listViewModel": {
+                           "listItems": [
+                            {
+                             "listItemViewModel": {
+                              "title": {
+                               "content": "Add to queue"
+                              },
+                              "leadingImage": {
+                               "sources": [
+                                {
+                                 "clientResource": {
+                                  "imageName": "ADD_TO_QUEUE_TAIL"
+                                 }
+                                }
+                               ]
+                              },
+                              "rendererContext": {
+                               "commandContext": {
+                                "onTap": {
+                                 "innertubeCommand": {
+                                  "commandMetadata": {
+                                   "webCommandMetadata": {
+                                    "sendPost": true
+                                   }
+                                  },
+                                  "signalServiceEndpoint": {
+                                   "signal": "CLIENT_SIGNAL",
+                                   "actions": [
+                                    {
+                                     "addToPlaylistCommand": {
+                                      "openMiniplayer": true,
+                                      "videoId": "Cg6ROOBmBOk",
+                                      "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                                      "onCreateListCommand": {
+                                       "commandMetadata": {
+                                        "webCommandMetadata": {
+                                         "sendPost": true,
+                                         "apiUrl": "/youtubei/v1/playlist/create"
+                                        }
+                                       },
+                                       "createPlaylistServiceEndpoint": {
+                                        "videoIds": [
+                                         "Cg6ROOBmBOk"
+                                        ],
+                                        "params": "CAQ%3D"
+                                       }
+                                      },
+                                      "videoIds": [
+                                       "Cg6ROOBmBOk"
+                                      ],
+                                      "videoCommand": {
+                                       "commandMetadata": {
+                                        "webCommandMetadata": {
+                                         "url": "/watch?v=Cg6ROOBmBOk&pp=0gcJCfoJdf6zKzOD",
+                                         "webPageType": "WEB_PAGE_TYPE_WATCH",
+                                         "rootVe": 3832
+                                        }
+                                       },
+                                       "watchEndpoint": {
+                                        "videoId": "Cg6ROOBmBOk"
+                                       }
+                                      }
+                                     }
+                                    }
+                                   ]
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            },
+                            {
+                             "listItemViewModel": {
+                              "title": {
+                               "content": "Send feedback"
+                              },
+                              "leadingImage": {
+                               "sources": [
+                                {
+                                 "clientResource": {
+                                  "imageName": "FEEDBACK"
+                                 }
+                                }
+                               ]
+                              },
+                              "rendererContext": {
+                               "commandContext": {
+                                "onTap": {
+                                 "innertubeCommand": {
+                                  "commandMetadata": {
+                                   "webCommandMetadata": {
+                                    "ignoreNavigation": true
+                                   }
+                                  },
+                                  "userFeedbackEndpoint": {
+                                   "additionalDatas": [
+                                    {
+                                     "userFeedbackEndpointProductSpecificValueData": {
+                                      "key": "video_id",
+                                      "value": "Cg6ROOBmBOk"
+                                     }
+                                    },
+                                    {
+                                     "userFeedbackEndpointProductSpecificValueData": {
+                                      "key": "lockup",
+                                      "value": "shelf"
+                                     }
+                                    }
+                                   ]
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           ]
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   },
+                   "indexInCollection": 0,
+                   "menuOnTapA11yLabel": "More actions",
+                   "overlayMetadata": {
+                    "primaryText": {
+                     "content": "This Rock is Made of Asbestos…"
+                    },
+                    "secondaryText": {
+                     "content": "107K views"
+                    }
+                   },
+                   "thumbnailViewModel": {
+                    "thumbnailViewModel": {
+                     "image": {
+                      "sources": [
+                       {
+                        "url": "https://i.ytimg.com/vi/Cg6ROOBmBOk/sardefault.jpg?sqp=-oaymwEkCJUDENAFSFqQAgHyq4qpAxMIARUAAAAAJQAAyEI9AICiQ3gB&rs=AOn4CLC3r1xubijglUPDQil4I8ylzW0djw",
+                        "width": 405,
+                        "height": 720
+                       },
+                       {
+                        "url": "https://i.ytimg.com/vi/Cg6ROOBmBOk/sardefault.jpg?sqp=-oaymwEnCJUDEOAESFqQAgHyq4qpAxYIARUAAAAAJQAAyEI9AICiQ3gByAEB&rs=AOn4CLAnuxNb2c2NlW34mVuOr0zk4aNLpA",
+                        "width": 405,
+                        "height": 608
+                       }
+                      ]
+                     }
+                    }
+                   },
+                   "stackedFrameData": {},
+                   "titleTruncationStyle": "SHORTS_LOCKUP_TITLE_TRUNCATION_STYLE_UNKNOWN"
+                  }
+                 }
+                }
+               },
+               {
+                "richItemRenderer": {
+                 "content": {
+                  "shortsLockupViewModel": {
+                   "entityId": "2421A68527A82119",
+                   "accessibilityText": "Why do astronauts on the International Space Station float?, 802 thousand views - play Short",
+                   "onTap": {
+                    "innertubeCommand": {
+                     "commandMetadata": {
+                      "webCommandMetadata": {
+                       "url": "/shorts/EAuscabJPAk",
+                       "webPageType": "WEB_PAGE_TYPE_SHORTS",
+                       "rootVe": 37414
+                      }
+                     },
+                     "reelWatchEndpoint": {
+                      "videoId": "EAuscabJPAk",
+                      "playlistId": "UUSHHnyfMqiRRG1u-2MsSQLbXA",
+                      "thumbnail": {
+                       "thumbnails": [
+                        {
+                         "url": "https://i.ytimg.com/vi/EAuscabJPAk/frame0.jpg",
+                         "width": 1080,
+                         "height": 1920
+                        }
+                       ],
+                       "isOriginalAspectRatio": true
+                      },
+                      "overlay": {
+                       "reelPlayerOverlayRenderer": {
+                        "style": "REEL_PLAYER_OVERLAY_STYLE_SHORTS",
+                        "reelPlayerNavigationModel": "REEL_PLAYER_NAVIGATION_MODEL_UNSPECIFIED"
+                       }
+                      },
+                      "params": "CCcwAroBGFVDSG55Zk1xaVJSRzF1LTJNc1NRTGJYQQ%3D%3D",
+                      "sequenceProvider": "REEL_WATCH_SEQUENCE_PROVIDER_RPC",
+                      "sequenceParams": "KgIYJ4oBKyopChpVVVNISG55Zk1xaVJSRzF1LTJNc1NRTGJYQRILRUF1c2NhYkpQQWuQAQQ%3D"
+                     }
+                    }
+                   },
+                   "menuOnTap": {
+                    "innertubeCommand": {
+                     "showSheetCommand": {
+                      "panelLoadingStrategy": {
+                       "inlineContent": {
+                        "sheetViewModel": {
+                         "content": {
+                          "listViewModel": {
+                           "listItems": [
+                            {
+                             "listItemViewModel": {
+                              "title": {
+                               "content": "Add to queue"
+                              },
+                              "leadingImage": {
+                               "sources": [
+                                {
+                                 "clientResource": {
+                                  "imageName": "ADD_TO_QUEUE_TAIL"
+                                 }
+                                }
+                               ]
+                              },
+                              "rendererContext": {
+                               "commandContext": {
+                                "onTap": {
+                                 "innertubeCommand": {
+                                  "commandMetadata": {
+                                   "webCommandMetadata": {
+                                    "sendPost": true
+                                   }
+                                  },
+                                  "signalServiceEndpoint": {
+                                   "signal": "CLIENT_SIGNAL",
+                                   "actions": [
+                                    {
+                                     "addToPlaylistCommand": {
+                                      "openMiniplayer": true,
+                                      "videoId": "EAuscabJPAk",
+                                      "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                                      "onCreateListCommand": {
+                                       "commandMetadata": {
+                                        "webCommandMetadata": {
+                                         "sendPost": true,
+                                         "apiUrl": "/youtubei/v1/playlist/create"
+                                        }
+                                       },
+                                       "createPlaylistServiceEndpoint": {
+                                        "videoIds": [
+                                         "EAuscabJPAk"
+                                        ],
+                                        "params": "CAQ%3D"
+                                       }
+                                      },
+                                      "videoIds": [
+                                       "EAuscabJPAk"
+                                      ],
+                                      "videoCommand": {
+                                       "commandMetadata": {
+                                        "webCommandMetadata": {
+                                         "url": "/watch?v=EAuscabJPAk",
+                                         "webPageType": "WEB_PAGE_TYPE_WATCH",
+                                         "rootVe": 3832
+                                        }
+                                       },
+                                       "watchEndpoint": {
+                                        "videoId": "EAuscabJPAk"
+                                       }
+                                      }
+                                     }
+                                    }
+                                   ]
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            },
+                            {
+                             "listItemViewModel": {
+                              "title": {
+                               "content": "Send feedback"
+                              },
+                              "leadingImage": {
+                               "sources": [
+                                {
+                                 "clientResource": {
+                                  "imageName": "FEEDBACK"
+                                 }
+                                }
+                               ]
+                              },
+                              "rendererContext": {
+                               "commandContext": {
+                                "onTap": {
+                                 "innertubeCommand": {
+                                  "commandMetadata": {
+                                   "webCommandMetadata": {
+                                    "ignoreNavigation": true
+                                   }
+                                  },
+                                  "userFeedbackEndpoint": {
+                                   "additionalDatas": [
+                                    {
+                                     "userFeedbackEndpointProductSpecificValueData": {
+                                      "key": "video_id",
+                                      "value": "EAuscabJPAk"
+                                     }
+                                    },
+                                    {
+                                     "userFeedbackEndpointProductSpecificValueData": {
+                                      "key": "lockup",
+                                      "value": "shelf"
+                                     }
+                                    }
+                                   ]
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           ]
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   },
+                   "indexInCollection": 0,
+                   "menuOnTapA11yLabel": "More actions",
+                   "overlayMetadata": {
+                    "primaryText": {
+                     "content": "Why do astronauts on the International Space Station float?"
+                    },
+                    "secondaryText": {
+                     "content": "802K views"
+                    }
+                   },
+                   "thumbnailViewModel": {
+                    "thumbnailViewModel": {
+                     "image": {
+                      "sources": [
+                       {
+                        "url": "https://i.ytimg.com/vi/EAuscabJPAk/sardefault.jpg?sqp=-oaymwEkCJUDENAFSFqQAgHyq4qpAxMIARUAAAAAJQAAyEI9AICiQ3gB&rs=AOn4CLAnQnT0SFvUILc_Pj48nXQIBNaVsA",
+                        "width": 405,
+                        "height": 720
+                       },
+                       {
+                        "url": "https://i.ytimg.com/vi/EAuscabJPAk/sardefault.jpg?sqp=-oaymwEnCJUDEOAESFqQAgHyq4qpAxYIARUAAAAAJQAAyEI9AICiQ3gByAEB&rs=AOn4CLAtW86mdtyJcrps-8Q9C9O-Tai7hw",
+                        "width": 405,
+                        "height": 608
+                       }
+                      ]
+                     }
+                    }
+                   },
+                   "stackedFrameData": {},
+                   "titleTruncationStyle": "SHORTS_LOCKUP_TITLE_TRUNCATION_STYLE_UNKNOWN"
+                  }
+                 }
+                }
+               }
+              ],
+              "style": "RICH_GRID_STYLE_SHORTS_GRID_SLIM"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      "tabIdentifier": "PL"
+     }
+    }
+   ]
+  }
+ }
+}
