@@ -130,8 +130,91 @@
     return { action: 'pause' };
   }
 
+  // ───────────────────────── data (InnerTube, no DOM) ─────────────────────────
+
+  const API = 'https://www.youtube.com/youtubei/v1/';
+  const FALLBACK_CLIENT_VERSION = '2.20261203.03.00';
+  const MAX_ATTEMPTS = 3;
+  const MAX_PAGES = 500;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function clientContext() {
+    const version = globalThis.ytcfg?.get?.('INNERTUBE_CLIENT_VERSION') || FALLBACK_CLIENT_VERSION;
+    return { client: { clientName: 'WEB', clientVersion: version, hl: 'en', gl: 'US' } };
+  }
+
+  async function innertube(endpoint, body) {
+    let lastError;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      try {
+        const res = await fetch(`${API}${endpoint}?prettyPrint=false`, {
+          method: 'POST',
+          credentials: 'omit',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ context: clientContext(), ...body }),
+        });
+        if (!res.ok) throw new Error(`${endpoint} HTTP ${res.status}`);
+        return await res.json();
+      } catch (err) {
+        lastError = err;
+        if (attempt < MAX_ATTEMPTS) await sleep(300 * attempt);
+      }
+    }
+    throw lastError;
+  }
+
+  async function fetchList(playlistId, onProgress) {
+    const items = [];
+    const usedTokens = new Set();
+    let request = { browseId: 'VL' + playlistId };
+    for (let pages = 0; pages < MAX_PAGES; pages++) {
+      const { items: pageItems, continuation } = extractPlaylistPage(await innertube('browse', request));
+      items.push(...pageItems);
+      if (onProgress) onProgress(items.length);
+      if (!continuation || usedTokens.has(continuation)) break;
+      usedTokens.add(continuation);
+      request = { continuation };
+    }
+    return items;
+  }
+
+  async function loadQueueIds(channelId, kinds, order, onProgress) {
+    const plan = planFetch(kinds);
+    if (!plan) return [];
+    const lists = [...new Set([plan.base, ...plan.subtract, ...plan.keep])];
+    const counts = {};
+    const report = (list) => (n) => {
+      counts[list] = n;
+      if (onProgress) onProgress(Object.values(counts).reduce((s, x) => s + x, 0));
+    };
+    const fetched = await Promise.all(lists.map((list) => fetchList(playlistIdFor(channelId, list), report(list))));
+    const byList = Object.fromEntries(lists.map((list, i) => [list, fetched[i]]));
+    return buildQueue(
+      byList[plan.base],
+      plan.subtract.map((l) => byList[l]),
+      plan.keep.map((l) => byList[l]),
+      order,
+    );
+  }
+
+  const channelIdCache = new Map();
+
+  async function resolveChannelId(ref) {
+    if (ref.by === 'id') return ref.id;
+    if (channelIdCache.has(ref.path)) return channelIdCache.get(ref.path);
+    const json = await innertube('navigation/resolve_url', { url: 'https://www.youtube.com' + ref.path });
+    const id = json?.endpoint?.browseEndpoint?.browseId;
+    if (typeof id !== 'string' || !id.startsWith('UC')) throw new Error(`Not a channel: ${ref.path}`);
+    channelIdCache.set(ref.path, id);
+    return id;
+  }
+
   if (typeof window === 'undefined') {
     module.exports = {
+      innertube,
+      fetchList,
+      loadQueueIds,
+      resolveChannelId,
       parseChannelPath,
       playlistIdFor,
       planFetch,

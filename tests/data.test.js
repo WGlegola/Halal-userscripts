@@ -1,0 +1,140 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const ycp = require('../youtube-channel-player.user.js');
+
+const page = (ids, token) => ({
+  contents: [
+    ...ids.map((videoId) => ({ playlistVideoRenderer: { videoId, isPlayable: true } })),
+    ...(token ? [{ continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token } } } }] : []),
+  ],
+});
+const MISSING = { alerts: [{ alertRenderer: { type: 'ERROR', text: { runs: [{ text: 'The playlist does not exist.' }] } } }] };
+
+const CHANNEL = {
+  VLUUx: page(['a', 'b', 'c'], 'T1'),
+  T1: page(['d', 'e']),
+  VLUULFx: page(['a', 'c']),
+  VLUULVx: MISSING,
+};
+
+// Installs a fake fetch; `respond(body, url)` returns the JSON for a request or throws.
+function fakeFetch(respond) {
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({ url, body });
+    const json = await respond(body, url);
+    if (json && json.__status) return { ok: false, status: json.__status, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => json };
+  };
+  return calls;
+}
+const serve = (table) => (body) => {
+  const key = body.browseId || body.continuation;
+  if (!(key in table)) throw new Error('unexpected request ' + key);
+  return table[key];
+};
+
+test('fetchList follows continuations and reports progress', async () => {
+  fakeFetch(serve(CHANNEL));
+  const seen = [];
+  const items = await ycp.fetchList('UUx', (n) => seen.push(n));
+  assert.deepEqual(items.map((it) => it.id), ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(seen, [3, 5]);
+});
+
+test('requests go to the InnerTube endpoint without cookies', async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, init });
+    return { ok: true, status: 200, json: async () => page(['a']) };
+  };
+  await ycp.fetchList('UUx');
+  assert.equal(calls[0].url, 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false');
+  assert.equal(calls[0].init.credentials, 'omit');
+  const body = JSON.parse(calls[0].init.body);
+  assert.equal(body.browseId, 'VLUUx');
+  assert.equal(body.context.client.clientName, 'WEB');
+  assert.equal(body.context.client.hl, 'en');
+});
+
+test('loadQueueIds derives shorts as uploads minus videos and lives', async () => {
+  fakeFetch(serve(CHANNEL));
+  assert.deepEqual(await ycp.loadQueueIds('UCx', ['shorts'], 'newest'), ['b', 'd', 'e']);
+});
+
+test('loadQueueIds reverses for oldest first', async () => {
+  fakeFetch(serve(CHANNEL));
+  assert.deepEqual(await ycp.loadQueueIds('UCx', ['shorts'], 'oldest'), ['e', 'd', 'b']);
+});
+
+test('loadQueueIds keeps videos and lives in upload order', async () => {
+  fakeFetch(serve(CHANNEL));
+  assert.deepEqual(await ycp.loadQueueIds('UCx', ['videos', 'lives'], 'newest'), ['a', 'c']);
+});
+
+test('loadQueueIds returns nothing for a channel without lives', async () => {
+  fakeFetch(serve(CHANNEL));
+  assert.deepEqual(await ycp.loadQueueIds('UCx', ['lives'], 'newest'), []);
+});
+
+test('loadQueueIds reports the summed count across lists', async () => {
+  fakeFetch(serve(CHANNEL));
+  const seen = [];
+  await ycp.loadQueueIds('UCx', ['videos', 'shorts'], 'newest', (n) => seen.push(n));
+  assert.equal(seen[seen.length - 1], 5);
+});
+
+test('fetchList stops when a continuation token repeats', async () => {
+  const calls = fakeFetch(() => page(['z'], 'SAME'));
+  const items = await ycp.fetchList('UUloop');
+  assert.equal(calls.length, 2);
+  assert.equal(items.length, 2);
+});
+
+test('innertube retries a failed request', async () => {
+  let n = 0;
+  fakeFetch(() => {
+    if (n++ === 0) throw new Error('network');
+    return page(['a']);
+  });
+  const json = await ycp.innertube('browse', { browseId: 'VLUUx' });
+  assert.deepEqual(json, page(['a']));
+});
+
+test('innertube retries a non-OK response', async () => {
+  let n = 0;
+  fakeFetch(() => (n++ === 0 ? { __status: 500 } : page(['a'])));
+  assert.deepEqual(await ycp.innertube('browse', { browseId: 'VLUUx' }), page(['a']));
+});
+
+test('innertube gives up after 3 attempts', async () => {
+  const calls = fakeFetch(() => {
+    throw new Error('network');
+  });
+  await assert.rejects(ycp.innertube('browse', { browseId: 'VLUUx' }));
+  assert.equal(calls.length, 3);
+});
+
+test('resolveChannelId returns ids from /channel/ URLs without a request', async () => {
+  const calls = fakeFetch(() => assert.fail('no request expected'));
+  assert.equal(await ycp.resolveChannelId({ by: 'id', id: 'UCabc' }), 'UCabc');
+  assert.equal(calls.length, 0);
+});
+
+test('resolveChannelId resolves a handle once and caches it', async () => {
+  const calls = fakeFetch((body, url) => {
+    assert.match(url, /navigation\/resolve_url/);
+    assert.equal(body.url, 'https://www.youtube.com/@x');
+    return { endpoint: { browseEndpoint: { browseId: 'UCx' } } };
+  });
+  assert.equal(await ycp.resolveChannelId({ by: 'path', path: '/@x' }), 'UCx');
+  assert.equal(await ycp.resolveChannelId({ by: 'path', path: '/@x' }), 'UCx');
+  assert.equal(calls.length, 1);
+});
+
+test('resolveChannelId rejects a non-channel result', async () => {
+  fakeFetch(() => ({ endpoint: { browseEndpoint: { browseId: 'VLfoo' } } }));
+  await assert.rejects(ycp.resolveChannelId({ by: 'path', path: '/@notachannel' }));
+});
