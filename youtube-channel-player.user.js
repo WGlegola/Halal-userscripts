@@ -230,4 +230,274 @@
   // ───────────────────────── browser ─────────────────────────
 
   if (window.top !== window) return;
+
+  const SETTINGS_KEY = 'ycp:settings';
+  const QUEUE_KEY = 'ycp:queue';
+  const DEFAULT_SETTINGS = { kinds: ['videos'], order: 'oldest' };
+  const ORDER_LABEL = { oldest: 'Oldest first', newest: 'Newest first' };
+  const KIND_LABEL = { videos: 'Videos', shorts: 'Shorts', lives: 'Lives' };
+  const log = (...args) => console.warn('[ycp]', ...args);
+
+  // ── storage ──
+
+  function readJSON(storage, key) {
+    try {
+      return JSON.parse(storage.getItem(key));
+    } catch {
+      return null;
+    }
+  }
+
+  function writeJSON(storage, key, value) {
+    try {
+      if (value == null) storage.removeItem(key);
+      else storage.setItem(key, JSON.stringify(value));
+    } catch (err) {
+      log('storage write failed', err);
+    }
+  }
+
+  function loadSettings() {
+    const s = readJSON(localStorage, SETTINGS_KEY) || {};
+    return {
+      kinds: Array.isArray(s.kinds) ? KINDS.filter((k) => s.kinds.includes(k)) : DEFAULT_SETTINGS.kinds,
+      order: s.order === 'newest' || s.order === 'oldest' ? s.order : DEFAULT_SETTINGS.order,
+    };
+  }
+
+  const saveSettings = (s) => writeJSON(localStorage, SETTINGS_KEY, s);
+  const readQueue = () => readJSON(sessionStorage, QUEUE_KEY);
+  const writeQueue = (q) => writeJSON(sessionStorage, QUEUE_KEY, q);
+
+  // ── navigation ──
+
+  function currentVideoId() {
+    return location.pathname === '/watch' ? new URLSearchParams(location.search).get('v') : null;
+  }
+
+  function goToVideo(id) {
+    const url = '/watch?v=' + id;
+    const app = document.querySelector('ytd-app');
+    if (!app) return location.assign(url);
+    app.dispatchEvent(
+      new CustomEvent('yt-navigate', {
+        bubbles: true,
+        composed: true,
+        detail: {
+          endpoint: {
+            commandMetadata: { webCommandMetadata: { url, webPageType: 'WEB_PAGE_TYPE_WATCH', rootVe: 3832 } },
+            watchEndpoint: { videoId: id },
+          },
+        },
+      }),
+    );
+    setTimeout(() => {
+      if (currentVideoId() !== id) location.assign(url);
+    }, 3000);
+  }
+
+  const pageHandlers = [];
+  const onPage = (fn) => pageHandlers.push(fn);
+
+  function runPageHandlers() {
+    for (const fn of pageHandlers) {
+      try {
+        fn();
+      } catch (err) {
+        log(err);
+      }
+    }
+  }
+
+  // ── ui helpers ──
+
+  function el(tag, props = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'className') node.className = v;
+      else if (k === 'text') node.textContent = v;
+      else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v);
+    }
+    for (const child of children) node.append(child);
+    return node;
+  }
+
+  function channelTitle() {
+    return document.title.replace(/^\(\d+\)\s*/, '').replace(/\s+-\s+YouTube$/, '');
+  }
+
+  const STYLE = `
+    #ycp-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px;
+      font: 500 14px/20px Roboto, Arial, sans-serif; color: var(--yt-spec-text-primary, #0f0f0f); }
+    #ycp-panel.ycp-floating { position: fixed; right: 16px; bottom: 16px; z-index: 2100; margin: 0;
+      padding: 10px 12px; border-radius: 12px; background: var(--yt-spec-base-background, #fff);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+    #ycp-panel .ycp-label { margin-right: 4px; }
+    #ycp-panel .ycp-gap { width: 8px; }
+    #ycp-panel button, #ycp-mini button { font: inherit; border: 0; border-radius: 8px; padding: 6px 12px;
+      cursor: pointer; color: inherit; background: var(--yt-spec-badge-chip-background, rgba(0, 0, 0, .05)); }
+    #ycp-panel button:hover, #ycp-mini button:hover { background: var(--yt-spec-10-percent-layer, rgba(0, 0, 0, .1)); }
+    #ycp-panel button[aria-pressed="true"], #ycp-panel button.ycp-primary {
+      background: var(--yt-spec-text-primary, #0f0f0f); color: var(--yt-spec-base-background, #fff); }
+    #ycp-panel button:disabled, #ycp-mini button:disabled { opacity: .45; cursor: default; }
+    #ycp-panel button[hidden] { display: none; }
+    #ycp-panel .ycp-status { font-weight: 400; color: var(--yt-spec-text-secondary, #606060); }
+  `;
+
+  function injectStyles() {
+    if (document.getElementById('ycp-style')) return;
+    document.head.append(el('style', { id: 'ycp-style', text: STYLE }));
+  }
+
+  // ── channel panel ──
+
+  const HEADER_SELECTOR = 'ytd-browse[page-subtype="channels"]:not([hidden]) #page-header';
+  const HEADER_WAIT_MS = 10000;
+
+  function createChannelPanel(ref) {
+    let settings = loadSettings();
+    let channelId = null;
+    let busy = false;
+
+    const kindButtons = KINDS.map((kind) =>
+      el('button', { type: 'button', 'data-kind': kind, text: KIND_LABEL[kind], onclick: () => toggleKind(kind) }),
+    );
+    const orderButton = el('button', { type: 'button', className: 'ycp-order', onclick: toggleOrder });
+    const playButton = el('button', { type: 'button', className: 'ycp-primary ycp-play', text: '▶ Play', onclick: () => start(false) });
+    const resumeButton = el('button', { type: 'button', className: 'ycp-resume', text: 'Resume', onclick: () => start(true) });
+    const status = el('span', { className: 'ycp-status', role: 'status' });
+
+    const panel = el('div', { id: 'ycp-panel' }, [
+      el('span', { className: 'ycp-label', text: 'Play channel:' }),
+      ...kindButtons,
+      el('span', { className: 'ycp-gap' }),
+      orderButton,
+      playButton,
+      resumeButton,
+      status,
+    ]);
+
+    function savedProgress() {
+      return channelId ? localStorage.getItem(progressKey(channelId, settings.kinds, settings.order)) : null;
+    }
+
+    function render() {
+      for (const b of kindButtons) b.setAttribute('aria-pressed', String(settings.kinds.includes(b.dataset.kind)));
+      orderButton.textContent = settings.order === 'oldest' ? `${ORDER_LABEL.oldest} ↑` : `${ORDER_LABEL.newest} ↓`;
+      const none = settings.kinds.length === 0;
+      for (const b of [...kindButtons, orderButton]) b.disabled = busy;
+      playButton.disabled = busy || none;
+      resumeButton.disabled = busy || none;
+      resumeButton.hidden = !savedProgress();
+    }
+
+    function update(next) {
+      settings = next;
+      saveSettings(settings);
+      status.textContent = '';
+      render();
+    }
+
+    function toggleKind(kind) {
+      const kinds = settings.kinds.includes(kind) ? settings.kinds.filter((k) => k !== kind) : [...settings.kinds, kind];
+      update({ ...settings, kinds: KINDS.filter((k) => kinds.includes(k)) });
+    }
+
+    function toggleOrder() {
+      update({ ...settings, order: settings.order === 'oldest' ? 'newest' : 'oldest' });
+    }
+
+    async function start(resume) {
+      const { kinds, order } = settings;
+      const channelName = channelTitle();
+      busy = true;
+      status.textContent = 'Loading…';
+      render();
+      try {
+        channelId = await resolveChannelId(ref);
+        const ids = await loadQueueIds(channelId, kinds, order, (n) => (status.textContent = `Loading… ${n}`));
+        if (!panel.isConnected) return;
+        if (!ids.length) {
+          status.textContent = 'Nothing to play';
+          return;
+        }
+        const index = resume ? resumeIndex(ids, savedProgress()) : 0;
+        writeQueue({ channelId, channelName, kinds, order, ids, index, paused: false });
+        status.textContent = '';
+        goToVideo(ids[index]);
+      } catch (err) {
+        log(err);
+        status.textContent = "Couldn't load the list. Try again.";
+      } finally {
+        busy = false;
+        render();
+      }
+    }
+
+    render();
+    resolveChannelId(ref)
+      .then((id) => {
+        channelId = id;
+        render();
+      })
+      .catch(log);
+    return panel;
+  }
+
+  let currentPanel = null;
+  let headerObserver = null;
+
+  function placeChannelPanel(panel) {
+    headerObserver?.disconnect();
+    const tryPlace = () => {
+      const header = document.querySelector(HEADER_SELECTOR);
+      if (!header || panel !== currentPanel) return false;
+      panel.classList.remove('ycp-floating');
+      header.append(panel);
+      return true;
+    };
+    if (tryPlace()) return;
+    const observer = new MutationObserver(() => {
+      if (tryPlace()) observer.disconnect();
+    });
+    headerObserver = observer;
+    observer.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => {
+      observer.disconnect();
+      if (!panel.isConnected && panel === currentPanel) {
+        panel.classList.add('ycp-floating');
+        document.body.append(panel);
+      }
+    }, HEADER_WAIT_MS);
+  }
+
+  function syncChannelPanel() {
+    const ref = parseChannelPath(location.pathname);
+    const key = ref ? JSON.stringify(ref) : null;
+    if (currentPanel && currentPanel.dataset.ref === key) {
+      if (!currentPanel.isConnected) placeChannelPanel(currentPanel);
+      return;
+    }
+    headerObserver?.disconnect();
+    currentPanel?.remove();
+    currentPanel = null;
+    if (!ref) return;
+    currentPanel = createChannelPanel(ref);
+    currentPanel.dataset.ref = key;
+    placeChannelPanel(currentPanel);
+  }
+
+  onPage(syncChannelPanel);
+
+  // ── start ──
+
+  function boot() {
+    injectStyles();
+    document.addEventListener('yt-navigate-finish', runPageHandlers);
+    runPageHandlers();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+  else boot();
 })();
