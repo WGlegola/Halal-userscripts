@@ -121,3 +121,98 @@ test('recordProgress writes to the queue\'s own list and keeps playlist details'
   assert.equal(lists.ly.source, 'playlist');
   assert.equal(lists.ly.owner, 'Veritasium');
 });
+
+// ── new videos on finished lists ──
+
+const q = (over) => ({ listId: 'l1', source: 'channel', channelId: 'UC1', kinds: ['videos'], order: 'oldest', ids: ['a', 'b', 'c'], titles: ['A', 'B', 'C'], index: 0, ...over });
+
+test('recordProgress marks a list finished on its last item, leaving unplayed new ones unseen', () => {
+  const l = core.recordProgress({}, q({ ids: ['n', 'a', 'b', 'c'], titles: [], newIds: ['n'], index: 3 }), 1).l1;
+  assert.deepEqual(l.seenIds, ['a', 'b', 'c']);
+  assert.equal(core.recordProgress({}, q({ index: 1 }), 1).l1.seenIds, undefined);
+});
+
+test('recordProgress adds each played video to a finished list and clears its new tag', () => {
+  const lists = { l1: { id: 'l1', seenIds: ['a'], newIds: ['b', 'c'], newMore: true } };
+  const l = core.recordProgress(lists, q({ index: 1 }), 5).l1;
+  assert.deepEqual(l.seenIds, ['a', 'b']);
+  assert.deepEqual(l.newIds, []);
+  assert.equal(l.newMore, false);
+});
+
+test('restartList and a type change forget what was seen; an order change keeps it', () => {
+  const lists = { l1: { id: 'l1', source: 'channel', kinds: ['videos'], order: 'oldest', seenIds: ['a'], newIds: ['b'], newMore: false, checkedAt: 9 } };
+  const restarted = core.restartList(lists, 'l1', 10).l1;
+  assert.equal(restarted.seenIds, undefined);
+  assert.equal(restarted.newIds, undefined);
+  assert.equal(restarted.checkedAt, undefined);
+  assert.equal(core.editList(lists, 'l1', { kinds: ['shorts'], order: 'oldest' }, 10).l1.seenIds, undefined);
+  assert.deepEqual(core.editList(lists, 'l1', { kinds: ['videos'], order: 'newest' }, 10).l1.seenIds, ['a']);
+});
+
+test('isFinished and dueForCheck', () => {
+  assert.equal(core.isFinished({ seenIds: [] }), true);
+  assert.equal(core.isFinished({ position: 5, total: 5 }), true);
+  assert.equal(core.isFinished({ position: 4, total: 5 }), false);
+  assert.equal(core.isFinished({ position: null, total: null }), false);
+  assert.equal(core.dueForCheck({ seenIds: [], checkedAt: 0 }, core.CHECK_MS), true);
+  assert.equal(core.dueForCheck({ seenIds: [], checkedAt: 1 }, core.CHECK_MS), false);
+  assert.equal(core.dueForCheck({ position: 1, total: 5 }, 1e13), false);
+});
+
+test('findNew keeps list order', () => {
+  assert.deepEqual(core.findNew(['b'], ['a', 'b', 'c']), ['a', 'c']);
+});
+
+test('applyCheck records a baseline without flagging anything', () => {
+  const lists = { l1: { id: 'l1', position: 3, total: 3 } };
+  const l = core.applyCheck(lists, 'l1', { baseline: ['a', 'b', 'c'] }, 7).l1;
+  assert.deepEqual(l.seenIds, ['a', 'b', 'c']);
+  assert.deepEqual(l.newIds, []);
+  assert.equal(l.checkedAt, 7);
+});
+
+test('applyCheck stores new ids, minus any seen meanwhile', () => {
+  const lists = { l1: { id: 'l1', seenIds: ['a', 'd'] } };
+  const l = core.applyCheck(lists, 'l1', { newIds: ['d', 'e'], more: false }, 7).l1;
+  assert.deepEqual(l.newIds, ['e']);
+  assert.equal(l.newMore, false);
+});
+
+test('applyCheck drops results for a list removed or restarted meanwhile', () => {
+  assert.deepEqual(core.applyCheck({}, 'l1', { newIds: ['x'], more: false }, 7), {});
+  const restarted = { l1: { id: 'l1', position: 1, total: 3 } };
+  assert.equal(core.applyCheck(restarted, 'l1', { newIds: ['x'], more: false }, 7).l1.newIds, undefined);
+  assert.equal(core.applyCheck(restarted, 'l1', { baseline: ['x'] }, 7).l1.seenIds, undefined);
+});
+
+test('newSummary, badge and row labels', () => {
+  const lists = { a: { newIds: ['1', '2'] }, b: { newIds: [] }, c: { newIds: ['3'], newMore: true }, d: {} };
+  const s = core.newSummary(lists);
+  assert.deepEqual(s, { videos: 3, lists: 2 });
+  assert.equal(core.badgeText(s), '3');
+  assert.equal(core.badgeText({ videos: 12, lists: 1 }), '9+');
+  assert.equal(core.badgeText({ videos: 0, lists: 0 }), '');
+  assert.equal(core.badgeTitle(s), 'Saved lists — 3 new videos in 2 lists');
+  assert.equal(core.badgeTitle({ videos: 1, lists: 1 }), 'Saved lists — 1 new video in 1 list');
+  assert.equal(core.badgeTitle({ videos: 0, lists: 0 }), 'Saved lists');
+  assert.equal(core.newLabel(lists.a), '2 new');
+  assert.equal(core.newLabel(lists.c), '1+ new');
+  assert.equal(core.newLabel(lists.b), '');
+});
+
+test('resumePlan starts a finished list at its first new video', () => {
+  assert.deepEqual(core.resumePlan(['n1', 'n2', 'a', 'b'], { seenIds: ['a', 'b'], lastId: 'b' }), { index: 0, newIds: ['n1', 'n2'], catchUp: true });
+  assert.deepEqual(core.resumePlan(['a', 'b', 'n'], { seenIds: ['a', 'b'], lastId: 'b' }), { index: 2, newIds: ['n'], catchUp: true });
+  assert.deepEqual(core.resumePlan(['a', 'b'], { seenIds: ['a', 'b'], lastId: 'b' }), { index: 1, newIds: [], catchUp: false });
+  assert.deepEqual(core.resumePlan(['a', 'b'], { lastId: 'a' }), { index: 0, newIds: [], catchUp: false });
+});
+
+test('nextIndex: plain queues step on, catch-up visits only unplayed new videos', () => {
+  assert.equal(core.nextIndex({ ids: ['a', 'b'], index: 0 }), 1);
+  const up = { ids: ['n1', 'n2', 'a', 'b'], index: 0, newIds: ['n2'], catchUp: true };
+  assert.equal(core.nextIndex(up), 1);
+  assert.equal(core.nextIndex({ ...up, index: 1, newIds: [] }), 4);
+  // a sync during catch-up can put new ones above (newest first)
+  assert.equal(core.nextIndex({ ids: ['n0', 'n1', 'a'], index: 1, newIds: ['n0'], catchUp: true }), 0);
+});

@@ -235,7 +235,89 @@
     };
     if (source === 'channel') Object.assign(entry, { channelId: queue.channelId, kinds: [...queue.kinds] });
     else Object.assign(entry, { playlistId: queue.playlistId, owner: queue.owner || prev.owner || '' });
+    const seenIds = seenAfter(prev.seenIds, queue, lastId);
+    if (seenIds) entry.seenIds = seenIds;
+    // Playing the list is looking at its new videos: the queue's own New tags take over.
+    if (prev.newIds || prev.newMore) Object.assign(entry, { newIds: [], newMore: false });
     return { ...lists, [id]: entry };
+  }
+
+  // ── new videos on finished lists ──
+
+  const CHECK_MS = 30 * 60 * 1000;
+
+  // A list reached its end once keeps what it had then (seenIds), plus every video played since.
+  // Videos still tagged New in the queue (synced in, not played yet) don't count as seen.
+  function seenAfter(seenIds, queue, lastId) {
+    const atEnd = queue.index === queue.ids.length - 1;
+    if (!seenIds && !atEnd) return undefined;
+    const seen = new Set(seenIds || []);
+    if (atEnd) {
+      const pending = new Set((queue.newIds || []).filter((id) => id !== lastId));
+      for (const id of queue.ids) if (!pending.has(id)) seen.add(id);
+    }
+    seen.add(lastId);
+    return [...seen];
+  }
+
+  const isFinished = (l) => !!l.seenIds || (l.total > 0 && l.position === l.total);
+  const dueForCheck = (l, now) => isFinished(l) && now - (l.checkedAt || 0) >= CHECK_MS;
+
+  function findNew(seenIds, ids) {
+    const seen = new Set(seenIds);
+    return ids.filter((id) => !seen.has(id));
+  }
+
+  const forgetSeen = ({ seenIds, newIds, newMore, checkedAt, ...rest }) => rest;
+
+  // Stores what a check found, unless the list changed meanwhile: removed, started over (no longer
+  // finished), or played (what was played since doesn't count as new).
+  function applyCheck(lists, id, result, now) {
+    const l = lists[id];
+    if (!l) return lists;
+    let entry = { ...l, checkedAt: now };
+    if (result.baseline && !l.seenIds && isFinished(l)) {
+      entry = { ...entry, seenIds: [...result.baseline], newIds: [], newMore: false };
+    } else if (result.newIds && l.seenIds) {
+      entry = { ...entry, newIds: findNew(l.seenIds, result.newIds), newMore: !!result.more };
+    }
+    return { ...lists, [id]: entry };
+  }
+
+  function newSummary(lists) {
+    const counts = Object.values(lists).map((l) => (l.newIds || []).length);
+    return { videos: counts.reduce((a, b) => a + b, 0), lists: counts.filter(Boolean).length };
+  }
+
+  const badgeText = ({ videos }) => (videos > 9 ? '9+' : videos > 0 ? String(videos) : '');
+
+  function badgeTitle({ videos, lists }) {
+    if (!videos) return 'Saved lists';
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    return `Saved lists — ${plural(videos, 'new video')} in ${plural(lists, 'list')}`;
+  }
+
+  function newLabel(l) {
+    const n = (l.newIds || []).length;
+    return n ? `${n}${l.newMore ? '+' : ''} new` : '';
+  }
+
+  // Where Continue starts: a finished list with new videos plays just those (catch-up), from the
+  // first one in list order; anything else resumes at its last video.
+  function resumePlan(ids, saved) {
+    const newIds = saved.seenIds ? findNew(saved.seenIds, ids) : [];
+    if (newIds.length) return { index: ids.indexOf(newIds[0]), newIds, catchUp: true };
+    return { index: resumeIndex(ids, saved.lastId), newIds: [], catchUp: false };
+  }
+
+  // The index to play after the current one; ids.length means past the end. Catch-up goes to the
+  // next unplayed new video, or one a sync put above (newest first), never into seen ones.
+  function nextIndex(queue) {
+    if (!queue.catchUp) return queue.index + 1;
+    const pending = new Set(queue.newIds || []);
+    for (let i = queue.index + 1; i < queue.ids.length; i++) if (pending.has(queue.ids[i])) return i;
+    for (let i = 0; i < queue.index; i++) if (pending.has(queue.ids[i])) return i;
+    return queue.ids.length;
   }
 
   // ── lists of any source (channels, playlists) ──
@@ -284,7 +366,9 @@
   function editList(lists, id, { kinds, order }, now) {
     const l = lists[id];
     const types = kinds && l.source !== 'playlist' ? { kinds: [...kinds] } : {};
-    return { ...lists, [id]: { ...l, ...types, order, position: null, total: null, updatedAt: now } };
+    // Other types are other videos: what was seen no longer says what's new.
+    const base = types.kinds && !sameKinds(types.kinds, l.kinds) ? forgetSeen(l) : l;
+    return { ...lists, [id]: { ...base, ...types, order, position: null, total: null, updatedAt: now } };
   }
 
   const sameKinds = (a = [], b = []) => [...a].sort().join() === [...b].sort().join();
@@ -359,7 +443,7 @@
   }
 
   function restartList(lists, id, now) {
-    return { ...lists, [id]: { ...lists[id], lastId: null, lastTitle: '', position: 1, updatedAt: now } };
+    return { ...lists, [id]: { ...forgetSeen(lists[id]), lastId: null, lastTitle: '', position: 1, updatedAt: now } };
   }
 
   const kindsLabel = (kinds) => KINDS.filter((k) => kinds.includes(k)).map((k) => KIND_LABEL[k]).join(' + ');
@@ -634,6 +718,17 @@
       parsePlaylistInfo,
       channelNameFromUploads,
       resumeIndex,
+      CHECK_MS,
+      findNew,
+      isFinished,
+      dueForCheck,
+      applyCheck,
+      newSummary,
+      badgeText,
+      badgeTitle,
+      newLabel,
+      resumePlan,
+      nextIndex,
       isSkippableStatus,
       shouldCountError,
       decideOnWatch,
