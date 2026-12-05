@@ -239,3 +239,26 @@ test('fetchSync reloads a playlist in full', async () => {
   assert.equal(result.mode, 'full');
   assert.deepEqual(ids(result.items), ['a', 'b', 'c', 'd']);
 });
+
+test('checkList takes a baseline of the whole list for a list finished before tracking', async () => {
+  fakeFetch(serve(CHANNEL));
+  assert.deepEqual(await ycp.checkList({ source: 'channel', channelId: 'UCx', kinds: ['shorts'], order: 'oldest', position: 3, total: 3 }), { baseline: ['e', 'd', 'b'] });
+});
+
+test('checkList reads a channel\'s first pages and reports unseen uploads', async () => {
+  const calls = fakeFetch(serve(CHANNEL));
+  const result = await ycp.checkList({ source: 'channel', channelId: 'UCx', kinds: ['videos'], order: 'oldest', seenIds: ['c'] });
+  assert.deepEqual(result, { newIds: ['a'], more: false });
+  assert.equal(calls.some((c) => c.body.continuation), false);
+});
+
+test('checkList flags more when no first-page upload was seen and the list goes on', async () => {
+  fakeFetch(serve(CHANNEL));
+  const result = await ycp.checkList({ source: 'channel', channelId: 'UCx', kinds: ['shorts'], order: 'oldest', seenIds: ['zz'] });
+  assert.deepEqual(result, { newIds: ['b'], more: true });
+});
+
+test('checkList reloads a playlist in full and finds additions anywhere', async () => {
+  fakeFetch(serve({ VLPLx: page(['p1', 'p2'], 'P2'), P2: contPage(['p3']) }));
+  assert.deepEqual(await ycp.checkList({ source: 'playlist', playlistId: 'PLx', order: 'forward', seenIds: ['p1', 'p3'] }), { newIds: ['p2'], more: false });
+});

@@ -661,6 +661,20 @@
     return { mode: 'incremental', items };
   }
 
+  // What's new in a finished list. A list finished before tracking first records what it has now.
+  // Channels add at the top (first pages are enough); playlists anywhere (read in full).
+  async function checkList(list) {
+    if (!list.seenIds) return { baseline: (await loadSource(list)).map((it) => it.id) };
+    if (list.source === 'playlist') {
+      const items = await loadPlaylist(list.playlistId, list.order);
+      return { newIds: findNew(list.seenIds, items.map((it) => it.id)), more: false };
+    }
+    const { items, hasMore } = await loadNewest(list.channelId, list.kinds);
+    const ids = items.map((it) => it.id);
+    const newIds = findNew(list.seenIds, ids);
+    return { newIds, more: hasMore && ids.length > 0 && newIds.length === ids.length };
+  }
+
   // Title and channel name of one video (for saved lists carried over from older versions).
   async function fetchVideoInfo(videoId) {
     return parseVideoInfo(await innertube('next', { videoId }));
@@ -683,6 +697,7 @@
       innertube,
       fetchList,
       fetchSync,
+      checkList,
       fetchVideoInfo,
       loadPlaylist,
       loadSource,
