@@ -1,0 +1,24 @@
+{
+  "onResponseReceivedActions": [
+    {
+      "appendContinuationItemsAction": {
+        "continuationItems": [
+          {
+            "channelRenderer": {
+              "channelId": "UCgggggggggggggggggggggg",
+              "title": { "simpleText": "Gamma" },
+              "navigationEndpoint": { "browseEndpoint": { "browseId": "UCgggggggggggggggggggggg", "canonicalBaseUrl": "/@gamma" } }
+            }
+          },
+          {
+            "channelRenderer": {
+              "channelId": "UCbbbbbbbbbbbbbbbbbbbbbb",
+              "title": { "simpleText": "Beta Channel" },
+              "navigationEndpoint": { "browseEndpoint": { "browseId": "UCbbbbbbbbbbbbbbbbbbbbbb", "canonicalBaseUrl": "/@Beta" } }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

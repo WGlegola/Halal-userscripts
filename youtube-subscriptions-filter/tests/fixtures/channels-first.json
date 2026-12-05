@@ -1,0 +1,53 @@
+{
+  "contents": {
+    "twoColumnBrowseResultsRenderer": {
+      "tabs": [
+        {
+          "tabRenderer": {
+            "content": {
+              "sectionListRenderer": {
+                "contents": [
+                  {
+                    "itemSectionRenderer": {
+                      "contents": [
+                        {
+                          "shelfRenderer": {
+                            "content": {
+                              "expandedShelfContentsRenderer": {
+                                "items": [
+                                  {
+                                    "channelRenderer": {
+                                      "channelId": "UCbbbbbbbbbbbbbbbbbbbbbb",
+                                      "title": { "simpleText": "Beta Channel" },
+                                      "navigationEndpoint": { "browseEndpoint": { "browseId": "UCbbbbbbbbbbbbbbbbbbbbbb", "canonicalBaseUrl": "/@Beta" } }
+                                    }
+                                  },
+                                  {
+                                    "channelRenderer": {
+                                      "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa",
+                                      "title": { "simpleText": "alpha channel" },
+                                      "navigationEndpoint": { "browseEndpoint": { "browseId": "UCaaaaaaaaaaaaaaaaaaaaaa", "canonicalBaseUrl": "/@Alpha%C5%81" } }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "continuationItemRenderer": {
+                      "continuationEndpoint": { "continuationCommand": { "token": "TOKEN1", "request": "CONTINUATION_REQUEST_TYPE_BROWSE" } }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
