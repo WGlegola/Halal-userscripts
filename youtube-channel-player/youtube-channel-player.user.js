@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Channel Player
 // @namespace    halal-userscripts
-// @version      0.6.0
+// @version      0.7.0
 // @description  Play a channel's videos, shorts and lives in order — newest or oldest first.
 // @match        https://www.youtube.com/*
 // @grant        none
@@ -654,7 +654,6 @@
   const SETTINGS_KEY = 'ycp:settings';
   const QUEUE_KEY = 'ycp:queue';
   const DEFAULT_SETTINGS = { kinds: ['videos'], order: 'oldest' };
-  const ORDER_LABEL = { oldest: 'Oldest first', newest: 'Newest first' };
   const log = (...args) => console.warn('[ycp]', ...args);
 
   // ── storage ──
@@ -703,9 +702,12 @@
     } catch {
       return;
     }
-    if (!entries.length) return;
-    const { lists, migrated } = migrateProgress(readLists(), entries);
-    if (writeLists(lists)) migrated.forEach((k) => localStorage.removeItem(k));
+    if (entries.length) {
+      const { lists, migrated } = migrateProgress(readLists(), entries);
+      if (writeLists(lists)) migrated.forEach((k) => localStorage.removeItem(k));
+    }
+    const lists = readLists();
+    if (Object.values(lists).some((l) => !l.source)) writeLists(normalizeLists(lists));
   }
 
   // ── navigation ──
@@ -744,16 +746,27 @@
     }, 3000);
   }
 
-  // Loads a channel's list and starts playing it: from the first item, or (resume) from the saved
-  // list's last video. Returns how many items it found (0: nothing to play).
-  async function startQueue({ channelId, channelName, kinds, order, resume, onProgress, stillWanted = () => true }) {
-    const items = await loadQueue(channelId, kinds, order, onProgress);
+  // Loads a saved list (channel or playlist) and starts playing it: from the first item, or (resume)
+  // from its last video. Returns how many items it found (0: nothing to play).
+  async function startList(list, { resume, onProgress, stillWanted = () => true }) {
+    const items = await loadSource(list, onProgress);
     if (!items.length || !stillWanted()) return items.length;
     const ids = items.map((it) => it.id);
-    const saved = readLists()[listId(channelId, kinds, order)];
-    const index = resume && saved ? resumeIndex(ids, saved.lastId) : 0;
+    const saved = readLists()[list.id] || list;
+    const index = resume ? resumeIndex(ids, saved.lastId) : 0;
     const queue = {
-      channelId, channelName: channelName || saved?.channelName || '', kinds, order, ids, index, paused: false, syncedAt: Date.now(),
+      listId: list.id,
+      source: list.source,
+      channelId: list.channelId,
+      playlistId: list.playlistId,
+      name: list.name || list.channelName || '',
+      owner: list.owner,
+      kinds: list.kinds || [],
+      order: list.order,
+      ids,
+      index,
+      paused: false,
+      syncedAt: Date.now(),
     };
     // Titles make the list readable but are optional: drop them if storage is too full.
     const withTitles = { ...queue, ...metaFor(ids, items) };
@@ -792,7 +805,7 @@
     return node;
   }
 
-  function channelTitle() {
+  function pageName() {
     return document.title.replace(/^\(\d+\)\s*/, '').replace(/\s+-\s+YouTube$/, '');
   }
 
@@ -807,7 +820,10 @@
       --ycp-chip: rgba(255, 255, 255, .1); --ycp-hover: rgba(255, 255, 255, .2); --ycp-on-bg: #f1f1f1;
       --ycp-on-text: #0f0f0f; --ycp-shadow: rgba(0, 0, 0, .6); --ycp-short: #ff6b86; --ycp-short-bg: rgba(255, 78, 106, .16);
       --ycp-new: #3ea6ff; --ycp-new-bg: rgba(62, 166, 255, .16); }
-    #ycp-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px;
+    /* A playlist page's header is always dark (blurred from the playlist art) whatever the theme. */
+    ytd-browse[page-subtype="playlist"] #ycp-panel { --ycp-text: #f1f1f1; --ycp-text-2: #ddd;
+      --ycp-chip: rgba(255, 255, 255, .15); --ycp-hover: rgba(255, 255, 255, .25); --ycp-on-bg: #fff; --ycp-on-text: #0f0f0f; }
+    #ycp-panel { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px;
       font: 500 14px/20px Roboto, Arial, sans-serif; color: var(--ycp-text); }
     #ycp-panel.ycp-floating { position: fixed; right: 16px; bottom: 16px; z-index: 2100; margin: 0;
       padding: 10px 12px; border-radius: 12px; background: var(--ycp-bg); box-shadow: 0 4px 16px var(--ycp-shadow); }
@@ -816,7 +832,7 @@
     #ycp-panel button, #ycp-mini button, #ycp-manager button { font: inherit; border: 0; border-radius: 8px; padding: 6px 12px;
       cursor: pointer; color: inherit; background: var(--ycp-chip); }
     #ycp-panel button:hover, #ycp-mini button:hover, #ycp-manager button:hover { background: var(--ycp-hover); }
-    #ycp-panel button[aria-pressed="true"], #ycp-panel button.ycp-primary { background: var(--ycp-on-bg); color: var(--ycp-on-text); }
+    #ycp-panel button[aria-pressed="true"], #ycp-panel button.ycp-primary, #ycp-manager button[aria-pressed="true"] { background: var(--ycp-on-bg); color: var(--ycp-on-text); }
     #ycp-panel button:disabled, #ycp-mini button:disabled, #ycp-manager button:disabled { opacity: .45; cursor: default; }
     #ycp-panel button[hidden] { display: none; }
     #ycp-panel .ycp-status { font-weight: 400; color: var(--ycp-text-2); }
@@ -858,7 +874,21 @@
       background: rgba(0, 0, 0, .5); font: 400 14px/20px Roboto, Arial, sans-serif; color: var(--ycp-text); }
     #ycp-manager .ycp-dialog { width: min(680px, 92vw); max-height: 82vh; display: flex; flex-direction: column;
       border-radius: 12px; background: var(--ycp-bg); box-shadow: 0 8px 32px var(--ycp-shadow); }
-    #ycp-manager header { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 8px 20px; }
+    #ycp-manager header { display: flex; align-items: center; gap: 8px; padding: 16px 16px 8px 20px; }
+    #ycp-manager header h2 { flex: 1; }
+    #ycp-panel button svg { width: 18px; height: 18px; fill: currentColor; vertical-align: -4px; }
+    #ycp-panel .ycp-actions { display: contents; }
+    #ycp-manager .ycp-lists { position: relative; }
+    #ycp-manager .ycp-highlight { border-radius: 8px; box-shadow: inset 0 0 0 2px var(--ycp-new); }
+    #ycp-manager .ycp-editor { display: flex; flex-direction: column; gap: 10px; border-radius: 8px; background: var(--ycp-chip); }
+    #ycp-manager .ycp-editor-title { font-size: 16px; font-weight: 500; }
+    #ycp-manager .ycp-editor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    #ycp-manager .ycp-editor-row .ycp-gap { width: 8px; }
+    #ycp-manager .ycp-editor-source { display: flex; align-items: baseline; gap: 10px; }
+    #ycp-manager .ycp-editor-source strong { font-size: 16px; font-weight: 500; }
+    #ycp-manager .ycp-editor input { flex: 1; min-width: 220px; font: inherit; padding: 8px 12px; border-radius: 8px;
+      border: 1px solid var(--ycp-hover); background: var(--ycp-bg); color: var(--ycp-text); }
+    #ycp-manager button.ycp-link { background: transparent; padding: 0; color: var(--ycp-new); }
     #ycp-manager h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 500; }
     #ycp-manager .ycp-close { background: transparent; border-radius: 50%; width: 36px; height: 36px; padding: 0; }
     #ycp-manager .ycp-lists { overflow-y: auto; overscroll-behavior: contain; padding: 0 12px; }
@@ -891,78 +921,84 @@
     document.head.append(el('style', { id: 'ycp-style', text: STYLE }));
   }
 
-  // ── channel panel ──
+  // ── page bar (channel and playlist pages) ──
 
-  const HEADER_SELECTOR = 'ytd-browse[page-subtype="channels"]:not([hidden]) #page-header';
+  const BROWSE_SELECTOR = ['channels', 'playlist'].map((type) => `ytd-browse[page-subtype="${type}"]:not([hidden])`).join(', ');
   const HEADER_WAIT_MS = 10000;
+  const isShown = (node) => !!node && node.getClientRects().length > 0;
 
-  function createChannelPanel(ref) {
-    let settings = loadSettings();
-    let channelId = null;
+  // Where the bar goes: at the end of the page header, or, in the wide playlist layout (which hides
+  // that header and shows a side column instead), right under the side column's buttons.
+  function barSpot() {
+    const browse = document.querySelector(BROWSE_SELECTOR);
+    if (!browse) return null;
+    const header = browse.querySelector('#page-header');
+    if (isShown(header)) return { parent: header };
+    const actions = [...browse.querySelectorAll('yt-page-header-renderer yt-flexible-actions-view-model')].find(isShown);
+    return actions ? { after: actions } : null;
+  }
+
+  // What the current page is a source of: a channel (any of its tabs) or a playlist.
+  function pageSource() {
+    if (location.pathname === '/playlist') {
+      const source = parseSourceUrl(location.href);
+      return source?.type === 'playlist' ? source : null;
+    }
+    const ref = parseChannelPath(location.pathname);
+    return ref ? { type: 'channel', ref } : null;
+  }
+
+  // One smart button: "Save to lists" for a new source, else "Continue" + "Edit" for its lists.
+  function createSourceBar(source) {
+    let channelId = source.type === 'channel' && source.ref.by === 'id' ? source.ref.id : null;
     let busy = false;
-
-    const kindButtons = KINDS.map((kind) =>
-      el('button', { type: 'button', 'data-kind': kind, text: KIND_LABEL[kind], onclick: () => toggleKind(kind) }),
-    );
-    const orderButton = el('button', { type: 'button', className: 'ycp-order', onclick: toggleOrder });
-    const playButton = el('button', { type: 'button', className: 'ycp-primary ycp-play', text: '▶ Play', onclick: () => start(false) });
-    const resumeButton = el('button', { type: 'button', className: 'ycp-resume', text: 'Resume', onclick: () => start(true) });
+    const actions = el('span', { className: 'ycp-actions' });
     const status = el('span', { className: 'ycp-status', role: 'status' });
-    const savedListsButton = el('button', { type: 'button', className: 'ycp-saved-open', text: 'Saved lists', onclick: openManager });
+    const bar = el('div', { id: 'ycp-panel' }, [actions, status]);
 
-    const panel = el('div', { id: 'ycp-panel' }, [
-      el('span', { className: 'ycp-label', text: 'Play channel:' }),
-      ...kindButtons,
-      el('span', { className: 'ycp-gap' }),
-      orderButton,
-      playButton,
-      resumeButton,
-      savedListsButton,
-      status,
-    ]);
+    const key = () => (source.type === 'playlist' ? { playlistId: source.playlistId } : channelId ? { channelId } : null);
 
-    const savedList = () => (channelId ? readLists()[listId(channelId, settings.kinds, settings.order)] : null);
+    function draft() {
+      const settings = loadSettings();
+      return source.type === 'playlist'
+        ? { source: 'playlist', playlistId: source.playlistId, name: pageName(), owner: '', order: 'forward' }
+        : { source: 'channel', channelId, name: pageName(), kinds: settings.kinds.length ? settings.kinds : ['videos'], order: settings.order };
+    }
 
     function render() {
-      for (const b of kindButtons) b.setAttribute('aria-pressed', String(settings.kinds.includes(b.dataset.kind)));
-      orderButton.textContent = settings.order === 'oldest' ? `${ORDER_LABEL.oldest} ↑` : `${ORDER_LABEL.newest} ↓`;
-      const none = settings.kinds.length === 0;
-      for (const b of [...kindButtons, orderButton]) b.disabled = busy;
-      playButton.disabled = busy || none;
-      resumeButton.disabled = busy || none;
-      resumeButton.hidden = !savedList();
+      const k = key();
+      if (!k) return actions.replaceChildren();
+      const mine = listsFor(readLists(), k);
+      if (!mine.length) {
+        const save = el('button', { type: 'button', className: 'ycp-primary', onclick: () => openManager({ draft: draft() }) }, [
+          listsIcon(),
+          document.createTextNode(' Save to lists'),
+        ]);
+        return actions.replaceChildren(save);
+      }
+      const latest = mine[0];
+      const cont = el('button', { type: 'button', className: 'ycp-primary', text: `▶ Continue · ${selectionLabel(latest)}` });
+      cont.addEventListener('click', () => continueLatest(latest));
+      cont.disabled = busy;
+      const edit = el('button', {
+        type: 'button',
+        text: mine.length > 1 ? `✎ ${mine.length} lists` : '✎ Edit',
+        onclick: () => openManager({ highlight: mine.map((l) => l.id) }),
+      });
+      actions.replaceChildren(cont, edit);
     }
 
-    function update(next) {
-      settings = next;
-      saveSettings(settings);
-      status.textContent = '';
-      render();
-    }
-
-    function toggleKind(kind) {
-      const kinds = settings.kinds.includes(kind) ? settings.kinds.filter((k) => k !== kind) : [...settings.kinds, kind];
-      update({ ...settings, kinds: KINDS.filter((k) => kinds.includes(k)) });
-    }
-
-    function toggleOrder() {
-      update({ ...settings, order: settings.order === 'oldest' ? 'newest' : 'oldest' });
-    }
-
-    async function start(resume) {
-      const { kinds, order } = settings;
-      const channelName = channelTitle();
+    async function continueLatest(list) {
       busy = true;
       status.textContent = 'Loading…';
       render();
       try {
-        channelId = await resolveChannelId(ref);
-        const found = await startQueue({
-          channelId, channelName, kinds, order, resume,
+        const found = await startList(list, {
+          resume: true,
           onProgress: (n) => (status.textContent = `Loading… ${n}`),
-          stillWanted: () => panel.isConnected,
+          stillWanted: () => bar.isConnected,
         });
-        if (!panel.isConnected) return;
+        if (!bar.isConnected) return;
         status.textContent = found ? '' : 'Nothing to play';
       } catch (err) {
         log(err);
@@ -973,26 +1009,30 @@
       }
     }
 
+    bar.refresh = render;
     render();
-    resolveChannelId(ref)
-      .then((id) => {
-        channelId = id;
-        render();
-      })
-      .catch(log);
-    return panel;
+    if (!channelId && source.type === 'channel') {
+      resolveChannelId(source.ref)
+        .then((id) => {
+          channelId = id;
+          render();
+        })
+        .catch(log);
+    }
+    return bar;
   }
 
   let currentPanel = null;
   let headerObserver = null;
 
-  function placeChannelPanel(panel) {
+  function placeBar(panel) {
     headerObserver?.disconnect();
     const tryPlace = () => {
-      const header = document.querySelector(HEADER_SELECTOR);
-      if (!header || panel !== currentPanel) return false;
+      const spot = barSpot();
+      if (!spot || panel !== currentPanel) return false;
       panel.classList.remove('ycp-floating');
-      header.append(panel);
+      if (spot.parent) spot.parent.append(panel);
+      else spot.after.after(panel);
       return true;
     };
     if (tryPlace()) return;
@@ -1010,23 +1050,33 @@
     }, HEADER_WAIT_MS);
   }
 
-  function syncChannelPanel() {
-    const ref = parseChannelPath(location.pathname);
-    const key = ref ? JSON.stringify(ref) : null;
+  function syncPageBar() {
+    const source = pageSource();
+    const key = source ? JSON.stringify(source) : null;
     if (currentPanel && currentPanel.dataset.ref === key) {
-      if (!currentPanel.isConnected) placeChannelPanel(currentPanel);
+      if (!currentPanel.isConnected) placeBar(currentPanel);
+      else currentPanel.refresh();
       return;
     }
     headerObserver?.disconnect();
     currentPanel?.remove();
     currentPanel = null;
-    if (!ref) return;
-    currentPanel = createChannelPanel(ref);
+    if (!source) return;
+    currentPanel = createSourceBar(source);
     currentPanel.dataset.ref = key;
-    placeChannelPanel(currentPanel);
+    placeBar(currentPanel);
   }
 
-  onPage(syncChannelPanel);
+  onPage(syncPageBar);
+
+  // Crossing YouTube's wide/narrow layout switch can hide the header the bar sits in.
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (currentPanel && currentPanel.isConnected && !isShown(currentPanel)) placeBar(currentPanel);
+    }, 300);
+  });
 
   // ── watch-page playback ──
 
@@ -1070,14 +1120,14 @@
     renderMini();
   }
 
-  // At the end, check for new uploads first: oldest first keeps playing them.
+  // At the end, check for new uploads first; anything the sync put after the current item plays on.
   async function finishOrExtend() {
     // There is no queued next video to send YouTube's autoplay back to: let it go (the queue
     // pauses) and pick up again below if new uploads arrived.
     lastEndedAt = 0;
     await syncNow('end');
     const q = readQueue();
-    if (q && q.order === 'oldest' && q.index + 1 < q.ids.length) moveTo(q.index + 1);
+    if (q && q.index + 1 < q.ids.length) moveTo(q.index + 1);
     else if (q) finishQueue();
   }
 
@@ -1100,7 +1150,10 @@
     }
   }
 
-  const sameQueue = (a, b) => a && b && a.channelId === b.channelId && a.order === b.order && a.kinds.join() === b.kinds.join();
+  const sameQueue = (a, b) =>
+    !!a && !!b && (a.listId || b.listId
+      ? a.listId === b.listId
+      : a.channelId === b.channelId && a.order === b.order && a.kinds.join() === b.kinds.join());
 
   // Fetches what's new, then applies it to the queue as it is *now* (the user may have moved on
   // while the request ran). Returns how many items were added.
@@ -1279,7 +1332,7 @@
   function backfillMeta(q, key) {
     if (backfillFor === key) return;
     backfillFor = key;
-    loadQueue(q.channelId, q.kinds, q.order)
+    loadSource({ source: q.source || 'channel', channelId: q.channelId, playlistId: q.playlistId, kinds: q.kinds, order: q.order })
       .then((items) => {
         const current = readQueue();
         if (!current || current.channelId !== q.channelId || current.ids.length !== q.ids.length) return;
@@ -1295,7 +1348,7 @@
       if (listEl) listEl.hidden = true;
       return;
     }
-    const key = [q.channelId, q.order, q.kinds.join('+'), q.ids.length, q.ids[0]].join('|');
+    const key = [q.listId || q.channelId, q.order, (q.kinds || []).join('+'), q.ids.length, q.ids[0]].join('|');
     if (!q.titles || !q.types) backfillMeta(q, key);
     if (!listEl) listEl = el('div', { id: 'ycp-list', role: 'list', 'aria-label': 'Queue' });
     const opening = listEl.hidden || !listEl.isConnected;
@@ -1373,7 +1426,7 @@
       controls.replaceChildren(
         el('span', {
           className: 'ycp-info',
-          text: `${q.channelName} · ${ORDER_LABEL[q.order]} · ${q.index + 1} / ${q.ids.length}`,
+          text: `${q.name || q.channelName} · ${orderLabel(q.order)} · ${q.index + 1} / ${q.ids.length}`,
         }),
         button('◀', 'Previous', () => userMove(q.index - 1), q.index === 0),
         button('▶', 'Next', () => userMove(q.index + 1)),
@@ -1447,6 +1500,8 @@
   const UNDO_MS = 6000;
   let managerEl = null;
   let undo = null;
+  let editor = null; // { mode: 'new' | 'edit', id?, draft, text, status, busy }
+  let highlight = new Set();
   const lookedUp = new Set();
 
   function listsIcon() {
@@ -1459,29 +1514,40 @@
     return svg;
   }
 
-  function openManager() {
-    if (managerEl) return;
-    const close = el('button', { type: 'button', className: 'ycp-close', title: 'Close', 'aria-label': 'Close', text: '✕', onclick: closeManager });
-    managerEl = el('div', { id: 'ycp-manager' }, [
-      el('div', { className: 'ycp-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ycp-manager-title' }, [
-        el('header', {}, [el('h2', { id: 'ycp-manager-title', text: 'Saved lists' }), close]),
-        el('div', { className: 'ycp-lists' }),
-        el('footer'),
-      ]),
-    ]);
-    managerEl.addEventListener('click', (e) => {
-      if (e.target === managerEl) closeManager();
-    });
-    document.body.append(managerEl);
+  // opts.draft: start a new list for this source; opts.highlight: list ids to point out.
+  function openManager(opts = {}) {
+    highlight = new Set(opts.highlight || []);
+    editor = opts.draft ? { mode: 'new', draft: { ...opts.draft }, text: '', status: '', busy: false } : null;
+    if (!managerEl) {
+      const close = el('button', { type: 'button', className: 'ycp-close', title: 'Close', 'aria-label': 'Close', text: '✕', onclick: closeManager });
+      const create = el('button', { type: 'button', className: 'ycp-new', text: '＋ New list', onclick: startNewList });
+      managerEl = el('div', { id: 'ycp-manager' }, [
+        el('div', { className: 'ycp-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ycp-manager-title' }, [
+          el('header', {}, [el('h2', { id: 'ycp-manager-title', text: 'Saved lists' }), create, close]),
+          el('div', { className: 'ycp-lists' }),
+          el('footer'),
+        ]),
+      ]);
+      managerEl.addEventListener('click', (e) => {
+        if (e.target === managerEl) closeManager();
+      });
+      document.body.append(managerEl);
+      close.focus();
+      fillMissingInfo();
+    }
     renderManager();
-    close.focus();
-    fillMissingInfo();
+    if (editor?.draft?.source === 'playlist' && !editor.draft.owner) fillDraftInfo(editor);
+    const first = managerEl.querySelector('.ycp-highlight, .ycp-editor');
+    if (first) managerEl.querySelector('.ycp-lists').scrollTop = first.offsetTop - 8;
   }
 
   function closeManager() {
     finishUndo();
+    editor = null;
+    highlight = new Set();
     managerEl?.remove();
     managerEl = null;
+    currentPanel?.refresh?.();
   }
 
   function finishUndo() {
@@ -1490,33 +1556,215 @@
     undo = null;
   }
 
+  function startNewList() {
+    editor = { mode: 'new', draft: null, text: '', status: '', busy: false };
+    renderManager();
+    managerEl.querySelector('.ycp-lists').scrollTop = 0;
+    managerEl.querySelector('.ycp-editor input')?.focus();
+  }
+
   function renderManager() {
     if (!managerEl) return;
     const lists = sortLists(readLists());
     const now = Date.now();
-    const rows = lists.map((l) => savedRow(l, now));
+    const rows = lists.map((l) => (editor?.mode === 'edit' && editor.id === l.id ? editRow(l, now) : savedRow(l, now)));
     if (undo) rows.unshift(removedRow());
-    managerEl.querySelector('.ycp-lists').replaceChildren(
-      ...(rows.length ? rows : [el('p', { className: 'ycp-empty', text: 'No saved lists yet. Press ▶ Play on a channel to start one.' })]),
-    );
+    if (editor?.mode === 'new') rows.unshift(newListForm());
+    const empty = el('p', { className: 'ycp-empty', text: 'No saved lists yet. Use ＋ New list, or "Save to lists" on a channel or playlist page.' });
+    managerEl.querySelector('.ycp-lists').replaceChildren(...(rows.length ? rows : [empty]));
     managerEl.querySelector('h2').textContent = lists.length ? `Saved lists (${lists.length})` : 'Saved lists';
     managerEl.querySelector('footer').replaceChildren(
       ...(lists.length > 1 ? [el('button', { type: 'button', text: 'Remove all', onclick: removeAll })] : []),
     );
   }
 
+  const statusOf = (text) => el('span', { className: 'ycp-saved-status', role: 'status', text: text || '' });
+
+  // Type toggles (channels) and an order toggle, editing `target` in place.
+  function selectionControls(target) {
+    const row = el('div', { className: 'ycp-editor-row' });
+    if (target.source !== 'playlist') {
+      for (const kind of KINDS) {
+        const b = el('button', { type: 'button', text: KIND_LABEL[kind] });
+        b.setAttribute('aria-pressed', String(target.kinds.includes(kind)));
+        b.addEventListener('click', () => {
+          const on = target.kinds.includes(kind) ? target.kinds.filter((k) => k !== kind) : [...target.kinds, kind];
+          target.kinds = KINDS.filter((k) => on.includes(k));
+          renderManager();
+        });
+        row.append(b);
+      }
+      row.append(el('span', { className: 'ycp-gap' }));
+    }
+    const flip = { oldest: 'newest', newest: 'oldest', forward: 'reverse', reverse: 'forward' };
+    const arrow = { oldest: ' ↑', newest: ' ↓', forward: '', reverse: ' ⇅' };
+    const order = el('button', { type: 'button', className: 'ycp-order', text: orderLabel(target.order) + arrow[target.order] });
+    order.addEventListener('click', () => {
+      target.order = flip[target.order];
+      renderManager();
+    });
+    row.append(order);
+    return row;
+  }
+
+  const selectionReady = (d) => !!d && (d.source === 'playlist' || d.kinds.length > 0);
+
+  function newListForm() {
+    const e = editor;
+    const parts = [el('div', { className: 'ycp-editor-title', text: 'New list' })];
+    if (!e.draft) {
+      const input = el('input', { type: 'text', placeholder: 'Paste a channel or playlist link', 'aria-label': 'Channel or playlist link' });
+      input.value = e.text;
+      input.addEventListener('input', () => (e.text = input.value));
+      input.addEventListener('keydown', (ev) => ev.key === 'Enter' && lookUp());
+      input.addEventListener('paste', () => setTimeout(() => {
+        e.text = input.value;
+        lookUp();
+      }, 0));
+      const look = el('button', { type: 'button', text: e.busy ? 'Looking up…' : 'Look up', onclick: lookUp });
+      look.disabled = e.busy;
+      parts.push(el('div', { className: 'ycp-editor-row' }, [input, look]));
+    } else {
+      const what = e.draft.source === 'playlist' ? `Playlist${e.draft.owner ? ` · by ${e.draft.owner}` : ''}` : 'Channel';
+      parts.push(
+        el('div', { className: 'ycp-editor-source' }, [
+          el('strong', { text: e.draft.name || '…' }),
+          el('span', { className: 'ycp-saved-sel', text: what }),
+          el('button', {
+            type: 'button',
+            className: 'ycp-link',
+            text: 'Change',
+            onclick: () => {
+              e.draft = null;
+              e.status = '';
+              renderManager();
+            },
+          }),
+        ]),
+        selectionControls(e.draft),
+      );
+    }
+    const save = el('button', { type: 'button', text: 'Save', onclick: () => saveNew(false) });
+    const play = el('button', { type: 'button', className: 'ycp-primary', text: 'Save & play', onclick: () => saveNew(true) });
+    save.disabled = play.disabled = !selectionReady(e.draft) || e.busy;
+    const cancel = el('button', {
+      type: 'button',
+      text: 'Cancel',
+      onclick: () => {
+        editor = null;
+        renderManager();
+      },
+    });
+    parts.push(el('div', { className: 'ycp-saved-actions' }, [statusOf(e.status), cancel, save, play]));
+    return el('div', { className: 'ycp-saved ycp-editor' }, parts);
+  }
+
+  async function lookUp() {
+    const e = editor;
+    if (!e || e.busy) return;
+    const parsed = parseSourceUrl(e.text);
+    if (!parsed || parsed.error) {
+      e.status = parsed?.error || 'Paste a link to a YouTube channel or playlist.';
+      return renderManager();
+    }
+    e.busy = true;
+    e.status = 'Looking up…';
+    renderManager();
+    try {
+      if (parsed.type === 'channel') {
+        const channelId = await resolveChannelId(parsed.ref);
+        const { name } = await fetchSourceInfo({ type: 'channel', channelId });
+        const settings = loadSettings();
+        e.draft = { source: 'channel', channelId, name, kinds: settings.kinds.length ? settings.kinds : ['videos'], order: settings.order };
+      } else {
+        const { name, owner } = await fetchSourceInfo(parsed);
+        e.draft = { source: 'playlist', playlistId: parsed.playlistId, name, owner, order: 'forward' };
+      }
+      e.status = '';
+    } catch (err) {
+      log(err);
+      e.status = err.userMessage || "Couldn't find that channel or playlist.";
+    } finally {
+      e.busy = false;
+      if (editor === e) renderManager();
+    }
+  }
+
+  // A playlist opened from its page knows its title; fetch the owner (and the proper title).
+  async function fillDraftInfo(e) {
+    try {
+      const { name, owner } = await fetchSourceInfo({ type: 'playlist', playlistId: e.draft.playlistId });
+      if (editor !== e || !e.draft) return;
+      e.draft = { ...e.draft, name: name || e.draft.name, owner };
+      renderManager();
+    } catch (err) {
+      log(err);
+    }
+  }
+
+  async function saveNew(play) {
+    const e = editor;
+    if (!selectionReady(e?.draft)) return;
+    const lists = readLists();
+    const duplicate = findDuplicate(lists, e.draft);
+    if (duplicate) {
+      highlight = new Set([duplicate.id]);
+      e.status = 'Already saved, highlighted below.';
+      return renderManager();
+    }
+    if (e.draft.source === 'channel') saveSettings({ kinds: e.draft.kinds, order: e.draft.order });
+    const now = Date.now();
+    const list = createList(e.draft, now, newListId(now, Math.random()));
+    writeLists({ ...lists, [list.id]: list });
+    highlight = new Set([list.id]);
+    if (!play) {
+      editor = null;
+      return renderManager();
+    }
+    e.busy = true;
+    e.status = 'Loading…';
+    renderManager();
+    try {
+      const found = await startList(list, {
+        resume: false,
+        onProgress: (n) => {
+          const status = managerEl?.querySelector('.ycp-editor .ycp-saved-status');
+          if (status) status.textContent = `Loading… ${n}`;
+        },
+        stillWanted: () => !!managerEl,
+      });
+      if (found) return closeManager();
+      e.status = 'Saved, but there is nothing to play yet.';
+    } catch (err) {
+      log(err);
+      e.status = err.userMessage || "Saved, but couldn't load it. Try Continue.";
+    }
+    e.busy = false;
+    if (editor === e) renderManager();
+  }
+
+  function rowHead(l, now) {
+    const href = l.source === 'playlist' ? `/playlist?list=${l.playlistId}` : `/channel/${l.channelId}`;
+    const by = l.source === 'playlist' && l.owner ? ` · by ${l.owner}` : '';
+    return el('div', { className: 'ycp-saved-head' }, [
+      el('a', { className: 'ycp-saved-channel', href, text: l.name || l.channelName || l.channelId || l.playlistId, onclick: closeManager }),
+      el('span', { className: 'ycp-saved-sel', text: selectionLabel(l) + by }),
+      el('span', { className: 'ycp-saved-when', text: relativeTime(l.updatedAt, now) }),
+    ]);
+  }
+
   function savedRow(l, now) {
-    const status = el('span', { className: 'ycp-saved-status', role: 'status' });
+    const status = statusOf('');
     const cont = el('button', { type: 'button', className: 'ycp-primary', text: '▶ Continue' });
     cont.addEventListener('click', () => continueList(l, cont, status));
     const fill = el('div');
     fill.style.width = `${l.total ? Math.round(((l.position || 0) / l.total) * 100) : 0}%`;
-    return el('div', { className: 'ycp-saved' }, [
-      el('div', { className: 'ycp-saved-head' }, [
-        el('a', { className: 'ycp-saved-channel', href: `/channel/${l.channelId}`, text: l.channelName || l.channelId, onclick: closeManager }),
-        el('span', { className: 'ycp-saved-sel', text: `${kindsLabel(l.kinds)} · ${ORDER_LABEL[l.order]}` }),
-        el('span', { className: 'ycp-saved-when', text: relativeTime(l.updatedAt, now) }),
-      ]),
+    const edit = () => {
+      editor = { mode: 'edit', id: l.id, draft: { source: l.source, kinds: [...(l.kinds || [])], order: l.order }, status: '' };
+      renderManager();
+    };
+    return el('div', { className: `ycp-saved${highlight.has(l.id) ? ' ycp-highlight' : ''}` }, [
+      rowHead(l, now),
       el('div', { className: 'ycp-saved-body' }, [
         l.lastId
           ? el('img', { loading: 'lazy', alt: '', width: '120', height: '68', src: thumb(l.lastId) })
@@ -1530,6 +1778,7 @@
       el('div', { className: 'ycp-saved-actions' }, [
         status,
         cont,
+        el('button', { type: 'button', text: '✎ Edit', onclick: edit }),
         el('button', {
           type: 'button',
           text: '↺ Start over',
@@ -1543,12 +1792,49 @@
     ]);
   }
 
+  function editRow(l, now) {
+    const e = editor;
+    const save = el('button', {
+      type: 'button',
+      className: 'ycp-primary',
+      text: 'Save',
+      onclick: () => {
+        const lists = readLists();
+        const clash = findDuplicate(removeList(lists, l.id), { ...l, ...e.draft });
+        if (clash) {
+          e.status = 'Another saved list already has this selection.';
+          highlight = new Set([clash.id]);
+          return renderManager();
+        }
+        if (l.source !== 'playlist') saveSettings({ kinds: e.draft.kinds, order: e.draft.order });
+        writeLists(editList(lists, l.id, { kinds: e.draft.kinds, order: e.draft.order }, Date.now()));
+        editor = null;
+        highlight = new Set([l.id]);
+        renderManager();
+      },
+    });
+    save.disabled = !selectionReady(e.draft);
+    const cancel = el('button', {
+      type: 'button',
+      text: 'Cancel',
+      onclick: () => {
+        editor = null;
+        renderManager();
+      },
+    });
+    return el('div', { className: 'ycp-saved ycp-editor' }, [
+      rowHead(l, now),
+      selectionControls(e.draft),
+      el('div', { className: 'ycp-saved-actions' }, [statusOf(e.status), cancel, save]),
+    ]);
+  }
+
   async function continueList(l, button, status) {
     button.disabled = true;
     status.textContent = 'Loading…';
     try {
-      const found = await startQueue({
-        channelId: l.channelId, channelName: l.channelName, kinds: l.kinds, order: l.order, resume: true,
+      const found = await startList(l, {
+        resume: true,
         onProgress: (n) => (status.textContent = `Loading… ${n}`),
         stillWanted: () => !!managerEl,
       });
@@ -1579,7 +1865,7 @@
   function removedRow() {
     const { entry } = undo;
     return el('div', { className: 'ycp-saved ycp-removed' }, [
-      el('span', { text: `Removed ${entry.channelName || 'list'} · ${kindsLabel(entry.kinds)} · ${ORDER_LABEL[entry.order]}` }),
+      el('span', { text: `Removed ${entry.name || entry.channelName || 'list'} · ${selectionLabel(entry)}` }),
       el('button', {
         type: 'button',
         text: 'Undo',
@@ -1603,7 +1889,7 @@
   // Lists carried over from older versions know only the last video: look up its title and channel.
   async function fillMissingInfo() {
     for (const l of sortLists(readLists())) {
-      if (!l.lastId || (l.channelName && l.lastTitle) || lookedUp.has(l.id)) continue;
+      if (!l.lastId || ((l.name || l.channelName) && l.lastTitle) || lookedUp.has(l.id)) continue;
       lookedUp.add(l.id);
       try {
         const info = await fetchVideoInfo(l.lastId);
@@ -1611,7 +1897,7 @@
         if (!lists[l.id]) continue;
         lists[l.id] = {
           ...lists[l.id],
-          channelName: lists[l.id].channelName || info.channelName,
+          name: lists[l.id].name || lists[l.id].channelName || info.channelName,
           lastTitle: lists[l.id].lastTitle || info.title,
         };
         writeLists(lists);

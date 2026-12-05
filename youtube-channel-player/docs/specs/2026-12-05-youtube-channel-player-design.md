@@ -124,3 +124,11 @@ moving the controls into YouTube's player bar.
 - Per list: **Continue** (works from any page: reloads that channel's list and jumps to the saved
   video), **Start over** (position back to the first item), **Remove** (with a few seconds of
   Undo). **Remove all** asks to confirm.
+
+## Addendum — lists in the window, playlists (2026-12-05)
+
+Creating and editing lists moved into the Saved lists window. Channel and playlist pages keep one
+smart button: **Save to lists**, or **▶ Continue · <selection>** + **✎ Edit**. Any YouTube playlist
+can be a saved list (its own order or reversed; no type filter; mixes and private lists refused).
+Lists now have their own ids, so types and order can be edited in place. Plan:
+`docs/plans/2026-12-05-lists-in-window.md`.
