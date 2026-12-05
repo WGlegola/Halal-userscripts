@@ -87,6 +87,11 @@
 
   const cardType = (card) => (card.live ? 'live' : card.upcoming ? 'upcoming' : card.members ? 'members' : 'videos');
 
+  // Upcoming streams and premieres have no class of their own; their thumbnail label ("Upcoming",
+  // "PREMIERE", in any language) has no digits, unlike a length. Anything unrecognized stays a
+  // plain video, so an unticked "Upcoming" can't hide the whole feed after a markup change.
+  const isUpcoming = (thumbBadges, live) => !live && thumbBadges.some((t) => t && !/\p{Nd}/u.test(t));
+
   const namedIn = (byline, name) => !!name && hasWordStart(normalize(byline), normalize(name));
 
   // A card with a channel link is matched by handle. A collaboration ("A and B") has no link, so
@@ -273,6 +278,19 @@
     return parts.join(' · ') || 'Everything';
   }
 
+  // The bar's status while a filter is on. YouTube keeps loading older videos while its loader is
+  // in view: "Looking further back…" turns on when the loader is within two screens and only turns
+  // off past a 100 px buffer, so a small layout shift can't flip it back and forth.
+  const LOOKING = 'Looking further back…';
+  const NO_MORE = 'No more videos match';
+
+  function statusFor({ filtering, loaderTop, viewport, anyVisible, previous }) {
+    if (!filtering) return '';
+    if (loaderTop == null) return anyVisible ? '' : NO_MORE;
+    const limit = viewport * 2 + (previous === LOOKING ? 100 : 0);
+    return loaderTop < limit ? LOOKING : '';
+  }
+
   // − / + on "Videos per row": the first press starts from what YouTube shows now.
   const stepPerRow = (perRow, delta, youtubeCount) => clampPerRow((perRow ?? (youtubeCount || 3)) + delta);
 
@@ -340,6 +358,7 @@
       draftFrom,
       filterFromDraft,
       filterSummary,
+      statusFor,
       stepPerRow,
       normalize,
       hasWordStart,
@@ -348,6 +367,7 @@
       handleFromHref,
       WATCHED_PCT,
       cardType,
+      isUpcoming,
       channelMatches,
       cardMatches,
       isMuted,
@@ -450,7 +470,8 @@
       color: var(--ysf-text); background: var(--ysf-chip); }
     #ysf-bar button:hover { background: var(--ysf-hover); }
     #ysf-bar button[aria-pressed="true"] { background: var(--ysf-on-bg); color: var(--ysf-on-text); }
-    #ysf-bar .ysf-status { font-weight: 400; color: var(--ysf-text-2); }
+    /* Fixed width: the status text can't change the bar's wrapping, so it can't move the feed. */
+    #ysf-bar .ysf-status { flex: none; width: 12em; white-space: nowrap; overflow: hidden; font-weight: 400; color: var(--ysf-text-2); }
     #ysf-bar .ysf-gear { margin-left: auto; margin-right: 8px; font-size: 16px; padding: 6px 10px; }
     #ysf-window { position: fixed; inset: 0; z-index: 2300; display: flex; align-items: center; justify-content: center;
       background: rgba(0, 0, 0, .5); font: 400 14px/20px Roboto, Arial, sans-serif; color: var(--ysf-text); }
@@ -534,9 +555,7 @@
     const thumbBadges = [...item.querySelectorAll('yt-thumbnail-view-model badge-shape')].map((b) => b.textContent.trim()).filter(Boolean);
     const duration = thumbBadges.find((t) => DURATION_TEXT.test(t));
     const live = !!item.querySelector('.ytBadgeShapeThumbnailLive');
-    // Upcoming streams and premieres have no class of their own: their thumbnail badge is neither
-    // a length nor LIVE ("Upcoming", in any language).
-    const upcoming = !live && !duration && thumbBadges.length > 0;
+    const upcoming = isUpcoming(thumbBadges, live);
     const segment = item.querySelector('[class*="WatchedProgressBarSegment"]');
     const watched = segment ? parseFloat(segment.style.width) : null;
     return {
@@ -682,12 +701,28 @@
 
   // While a filter hides most cards, YouTube keeps loading older ones (its loader stays in view);
   // the status says so, and says when the feed has run out.
-  function statusText(grid) {
-    if (!activeFilter()) return '';
-    const contents = grid.querySelector(':scope > #contents');
-    const loader = contents?.querySelector(':scope > ytd-continuation-item-renderer');
-    if (loader) return loader.getBoundingClientRect().top < window.innerHeight * 2 ? 'Looking further back…' : '';
-    return contents?.querySelector(':scope > ytd-rich-item-renderer:not(.ysf-hidden)') ? '' : 'No more videos match';
+  // Measured once per frame, outside the observer callback: the status never feeds back into the
+  // batch that triggered it.
+  let statusFrame = 0;
+
+  function scheduleStatus() {
+    if (statusFrame) return;
+    statusFrame = requestAnimationFrame(() => {
+      statusFrame = 0;
+      if (!onSubscriptionsPage()) return;
+      const status = document.querySelector('#ysf-bar .ysf-status');
+      const contents = gridEl()?.querySelector(':scope > #contents');
+      if (!status || !contents) return;
+      const loader = contents.querySelector(':scope > ytd-continuation-item-renderer');
+      const text = statusFor({
+        filtering: !!activeFilter(),
+        loaderTop: loader ? loader.getBoundingClientRect().top : null,
+        viewport: window.innerHeight,
+        anyVisible: !!contents.querySelector(':scope > ytd-rich-item-renderer:not(.ysf-hidden)'),
+        previous: status.textContent,
+      });
+      if (status.textContent !== text) status.textContent = text;
+    });
   }
 
   // Cheap, so it runs after every batch of cards: puts the bar back if YouTube redrew the header,
@@ -706,9 +741,7 @@
     } else if (bar.dataset.key !== barKey()) {
       fillBar(bar);
     }
-    const status = bar.querySelector('.ysf-status');
-    const text = statusText(gridEl());
-    if (status.textContent !== text) status.textContent = text;
+    scheduleStatus();
   }
 
   onSubscriptions(ensureBar);
@@ -1162,6 +1195,7 @@
 
   document.addEventListener('mouseover', onFeedHover, { passive: true });
   window.addEventListener('scroll', hideMute, { passive: true });
+  window.addEventListener('scroll', scheduleStatus, { passive: true });
   document.addEventListener('yt-navigate-start', hideMute);
 
   // ── start ──

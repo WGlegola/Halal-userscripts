@@ -174,3 +174,27 @@ test('stepPerRow starts from YouTube’s count and stays in 2–8', () => {
   assert.equal(core.stepPerRow(8, 1, 3), 8);
   assert.equal(core.stepPerRow(2, -1, 3), 2);
 });
+
+// ── review fixes ──
+
+test('isUpcoming: only a thumbnail label without digits, never by elimination', () => {
+  assert.equal(core.isUpcoming(['Upcoming'], false), true);
+  assert.equal(core.isUpcoming(['PREMIERE'], false), true);
+  assert.equal(core.isUpcoming(['31:23'], false), false);
+  assert.equal(core.isUpcoming(['٣١:٢٣'], false), false); // a length in other digits: a plain video
+  assert.equal(core.isUpcoming(['1.03.21'], false), false); // an odd length format: a plain video
+  assert.equal(core.isUpcoming([], false), false);
+  assert.equal(core.isUpcoming(['Upcoming'], true), false); // live wins
+});
+
+test('statusFor: shows progress with a buffer so it cannot flip back and forth', () => {
+  const LOOK = 'Looking further back…';
+  const s = (o) => core.statusFor({ filtering: true, loaderTop: null, viewport: 1000, anyVisible: true, previous: '', ...o });
+  assert.equal(s({ filtering: false, loaderTop: 500 }), '');
+  assert.equal(s({ loaderTop: 1500 }), LOOK);
+  assert.equal(s({ loaderTop: 2050, previous: LOOK }), LOOK); // stays on inside the buffer
+  assert.equal(s({ loaderTop: 2050, previous: '' }), ''); // doesn't turn on there
+  assert.equal(s({ loaderTop: 2150, previous: LOOK }), '');
+  assert.equal(s({ anyVisible: false }), 'No more videos match');
+  assert.equal(s({ anyVisible: true }), '');
+});
