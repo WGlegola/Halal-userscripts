@@ -1,8 +1,12 @@
 # YouTube Channel Player
 
-Play a YouTube channel, or any playlist, from start to finish. Save it as a list, pick
-**Videos**, **Shorts** and/or **Lives**, choose **oldest** or **newest first**, and it plays
-through in that order, one video after another. It remembers where you got to.
+Keep up with the channels and playlists you choose, without digging through YouTube's
+recommendations to find what they posted. Save a channel or a playlist as a list, and the script
+plays it through in order, remembers where you got to, and lets you know when a list you've
+finished has new videos. Then one click plays just those.
+
+For each channel, pick **Videos**, **Shorts** and/or **Lives** and **oldest** or **newest first**.
+Playlists play in their own order or reversed. YouTube's autoplay can't pull you off the list.
 
 <p align="center">
   <picture>
@@ -19,6 +23,8 @@ version 0.8.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), C
 
 - **Saved lists of channels and playlists:** each list remembers your position. Continue, edit,
   restart or remove any list from one window, reachable from YouTube's top bar.
+- **New on finished lists:** lists you've watched to the end are checked for new videos. A badge
+  on the top-bar icon and a `2 new` tag on the list show them, and Continue plays just those.
 - **Any mix of types:** a channel's videos, Shorts and live streams, alone or together, in true
   upload order.
 - **Oldest or newest first:** binge a channel from its first upload, or catch up from the latest.
@@ -28,8 +34,6 @@ version 0.8.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), C
 - **Queue list:** every item with its thumbnail, title, length and a **Video** / **Short** /
   **Live** tag. Click any row to jump there.
 - **Stays in sync:** picks up new uploads by itself, or when you press **⟳**, while you watch.
-- **New on finished lists:** lists you've watched to the end are checked for new videos. A badge
-  on the top-bar icon and a `2 new` tag on the list show them, and Continue plays just those.
 - **Light and dark:** follows YouTube's theme.
 - **Out of the way in fullscreen:** shows and hides together with YouTube's player controls.
 - **Big channels:** thousands of uploads load in seconds, with a live count.
@@ -75,7 +79,8 @@ Every channel page (`/@handle`, `/channel/…`, `/c/…`, `/user/…`, any tab) 
 <img src="screenshots/topbar-button.png" width="234" alt="The Saved lists icon in YouTube's top bar">
 
 Three things open the window:
-- the icon in YouTube's top bar, on every page,
+- the icon in YouTube's top bar, on every page. It shows a red count when finished lists have
+  new videos (see [6](#6-new-videos-on-finished-lists)).
 - **✎ Edit** under a channel or playlist,
 - the same icon on the queue bar.
 
@@ -92,10 +97,10 @@ Lists are shown most recently watched first:
   then you pick types and order as above. Adding a channel and selection that's already saved
   points you to the existing list instead.
 - **▶ Continue:** works from any page. It reloads the list, new uploads included, and jumps to the
-  saved video.
+  saved video. On a finished list tagged `2 new`, it plays just the new videos.
 - **✎ Edit:** changes types and order in place. If the saved video is still in the new
   selection, Continue finds it there.
-- **↺ Start over:** goes back to the first item.
+- **↺ Start over:** goes back to the first item, and forgets which videos you've seen.
 - **🗑 Remove:** the list goes away, with a few seconds to **Undo**. **Remove all** asks first.
 
 ### 3. While watching
@@ -181,6 +186,10 @@ to it, and **■** ends it.
   run its own. Saved lists are shared by all tabs.
 - **YouTube's Shorts playlist stops at 100 items**, so the script works out Shorts itself (see
   below).
+- **New-video checks need an open YouTube tab.** A userscript has no background process, so a list
+  that got new videos overnight shows its badge a few seconds after you next open YouTube.
+- **Lists finished before 0.8.0** start tracking at their first check: what they hold then counts
+  as seen, so no badge appears for them until something new is added.
 
 ## How it works
 
@@ -195,7 +204,17 @@ page by page, without your cookies.
 - **A saved playlist** is read the same way, page by page, in its own order.
 
 Playback is the script's own queue: each item opens as a normal `/watch?v=…` page, and when the
-video ends (ads excluded) the next one opens. Stored in the browser:
+video ends (ads excluded) the next one opens.
+
+**New videos on finished lists.** When a list reaches its end, the ids it holds are saved with it,
+and every video played afterwards is added. Each visible YouTube tab checks finished lists every 30
+minutes, one at a time: for a channel, the first page of each list its selection needs; for a
+playlist, the whole playlist. Anything not among the saved ids is new. The check time is saved
+before the request, so other tabs skip that list, and a list that's playing is left to its own
+sync. Continue on a list with new videos runs a catch-up queue that moves only through the new
+ones, then stops.
+
+Stored in the browser:
 
 | Key | Where | What |
 |---|---|---|

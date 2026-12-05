@@ -1,3 +1,3 @@
 # Halal userscripts
 
-- **[YouTube Channel Player](youtube-channel-player)** — save channels and playlists as lists and play them through in order (videos, shorts and/or lives, oldest or newest first), with a queue list, sync and resume.
+- **[YouTube Channel Player](youtube-channel-player)** — keep up with the channels and playlists you pick without digging through YouTube's recommendations. Save them as lists, play them through in order (videos, shorts and/or lives, oldest or newest first), and get a badge when a list you've finished has new videos.
