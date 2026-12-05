@@ -1,0 +1,49 @@
+# Halal userscripts
+
+## YouTube Channel Player
+
+`youtube-channel-player.user.js` adds a **Play channel** bar to every YouTube channel page:
+
+- toggle **Videos**, **Shorts** and **Lives** in any combination
+- choose **Oldest first ↑** or **Newest first ↓**
+- press **▶ Play** — the script plays through everything you selected, in that order
+
+While a queue is playing, a small panel at the bottom left of the watch page shows the
+channel, the order and your position (`37 / 412`), with ◀ previous, ▶ next and ■ stop.
+
+### Install
+
+1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or
+   [Violentmonkey](https://violentmonkey.github.io/).
+2. Create a new script and paste the contents of `youtube-channel-player.user.js`
+   (or open the raw file URL so the manager offers to install it).
+
+### How it behaves
+
+- **Resume** appears next to Play once you have watched something from that channel with the
+  same selection and order; it starts at the last video you reached.
+- Your type and order selection is remembered between visits.
+- When a queued video ends, the next one starts. If YouTube's autoplay jumps to a different
+  video, the script takes you back to the queue.
+- Opening an unrelated video pauses the queue; the panel offers **Back to #N**.
+- Shorts play in the regular player (the Shorts player loops and never ends).
+- Upcoming and currently-live streams are skipped. Videos that YouTube reports as broken
+  (removed, private, region-blocked) are skipped after 3 seconds — at most 3 in a row.
+  Sign-in, age and bot checks are never skipped.
+- The queue belongs to the browser tab and survives reloads of that tab.
+
+### How the list is built
+
+YouTube keeps hidden per-channel playlists, newest first: all uploads (`UU…`), videos
+(`UULF…`) and lives (`UULV…`). The script reads them through YouTube's own web API without
+your cookies. The Shorts playlist (`UUSH…`) stops at 100 items, so Shorts are derived as
+*all uploads − videos − lives*. Oldest first is the same list reversed.
+
+### Tests
+
+```sh
+node --test                                  # unit tests (Node 24, no dependencies)
+YCP_LIVE=1 node --test tests/live.test.js    # also checks against live YouTube
+```
+
+Behind an HTTP proxy, add `NODE_USE_ENV_PROXY=1` to the live run.

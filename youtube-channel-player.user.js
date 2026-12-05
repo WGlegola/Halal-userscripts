@@ -119,13 +119,20 @@
     return Math.max(0, ids.indexOf(lastId));
   }
 
+  // Broken videos (removed, private, region-blocked) are skipped. Sign-in, age and bot checks
+  // (LOGIN_REQUIRED etc.) are not: skipping them would burn through the whole queue.
+  function isSkippableStatus(status) {
+    return status === 'ERROR' || status === 'UNPLAYABLE';
+  }
+
   function decideOnWatch(queue, videoId, endedAt, now) {
     if (!queue || !videoId) return { action: 'none' };
     const at = queue.ids.indexOf(videoId);
     if (at >= 0) return { action: 'track', index: at };
-    const next = queue.index + 1;
-    if (endedAt > 0 && now - endedAt <= REDIRECT_WINDOW_MS && next < queue.ids.length) {
-      return { action: 'redirect', index: next };
+    // The controller advances queue.index when a queued video ends, so a foreign video arriving
+    // right after that is YouTube's autoplay: go back to the queue's current item.
+    if (endedAt > 0 && now - endedAt <= REDIRECT_WINDOW_MS) {
+      return { action: 'redirect', index: queue.index };
     }
     return { action: 'pause' };
   }
@@ -222,6 +229,7 @@
       extractPlaylistPage,
       progressKey,
       resumeIndex,
+      isSkippableStatus,
       decideOnWatch,
     };
     return;
@@ -275,10 +283,18 @@
     return location.pathname === '/watch' ? new URLSearchParams(location.search).get('v') : null;
   }
 
+  let navTarget = null;
+
   function goToVideo(id) {
     const url = '/watch?v=' + id;
+    navTarget = id;
     const app = document.querySelector('ytd-app');
     if (!app) return location.assign(url);
+    // Fall back to a full load only if YouTube never started the in-app navigation;
+    // a slow connection can take longer than the timeout to finish one.
+    let started = false;
+    const onStart = () => (started = true);
+    document.addEventListener('yt-navigate-start', onStart, true);
     app.dispatchEvent(
       new CustomEvent('yt-navigate', {
         bubbles: true,
@@ -292,7 +308,8 @@
       }),
     );
     setTimeout(() => {
-      if (currentVideoId() !== id) location.assign(url);
+      document.removeEventListener('yt-navigate-start', onStart, true);
+      if (navTarget === id && !started && currentVideoId() !== id) location.assign(url);
     }, 3000);
   }
 
@@ -343,6 +360,12 @@
     #ycp-panel button:disabled, #ycp-mini button:disabled { opacity: .45; cursor: default; }
     #ycp-panel button[hidden] { display: none; }
     #ycp-panel .ycp-status { font-weight: 400; color: var(--yt-spec-text-secondary, #606060); }
+    #ycp-mini { position: fixed; left: 16px; bottom: 16px; z-index: 2100; display: flex; align-items: center;
+      gap: 6px; padding: 8px 10px; border-radius: 12px; font: 500 13px/18px Roboto, Arial, sans-serif;
+      color: var(--yt-spec-text-primary, #0f0f0f); background: var(--yt-spec-base-background, #fff);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+    #ycp-mini .ycp-info { margin-right: 4px; }
+    #ycp-mini button { padding: 4px 10px; }
   `;
 
   function injectStyles() {
@@ -489,6 +512,158 @@
   }
 
   onPage(syncChannelPanel);
+
+  // ── watch-page playback ──
+
+  const ERROR_SKIP_MS = 3000;
+  const MAX_ERROR_SKIPS = 3;
+  const FINISHED_SHOW_MS = 5000;
+
+  let lastEndedAt = 0;
+  let errorSince = 0;
+  let errorSkips = 0;
+  let finishedUntil = 0;
+  let mini = null;
+
+  function saveProgress(q) {
+    try {
+      localStorage.setItem(progressKey(q.channelId, q.kinds, q.order), q.ids[q.index]);
+    } catch (err) {
+      log('progress save failed', err);
+    }
+  }
+
+  function isTracking(q) {
+    return !!q && !q.paused && currentVideoId() === q.ids[q.index];
+  }
+
+  function moveTo(index) {
+    const q = readQueue();
+    if (!q || index < 0) return;
+    if (index >= q.ids.length) {
+      writeQueue(null);
+      finishedUntil = Date.now() + FINISHED_SHOW_MS;
+      setTimeout(renderMini, FINISHED_SHOW_MS + 100);
+      renderMini();
+      return;
+    }
+    q.index = index;
+    q.paused = false;
+    writeQueue(q);
+    renderMini();
+    goToVideo(q.ids[index]);
+  }
+
+  function stopQueue() {
+    writeQueue(null);
+    lastEndedAt = 0;
+    renderMini();
+  }
+
+  function syncWatch() {
+    const q = readQueue();
+    const decision = decideOnWatch(q, currentVideoId(), lastEndedAt, Date.now());
+    errorSince = 0;
+    if (decision.action === 'track') {
+      q.index = decision.index;
+      q.paused = false;
+      writeQueue(q);
+      saveProgress(q);
+    } else if (decision.action === 'redirect') {
+      lastEndedAt = 0;
+      moveTo(decision.index);
+      return;
+    } else if (decision.action === 'pause' && !q.paused) {
+      q.paused = true;
+      writeQueue(q);
+    }
+    renderMini();
+  }
+
+  function isMainVideoEvent(e) {
+    const video = e.target;
+    const player = video instanceof HTMLVideoElement && video.closest('#movie_player');
+    if (!player || player.classList.contains('ad-showing')) return false;
+    // An ad that slips past the class check has a different length than the video itself.
+    const duration = typeof player.getDuration === 'function' ? player.getDuration() : NaN;
+    return !(duration > 0 && Math.abs(duration - video.duration) > 2);
+  }
+
+  function onVideoEnded(e) {
+    if (!isMainVideoEvent(e)) return;
+    const q = readQueue();
+    if (!isTracking(q)) return;
+    lastEndedAt = Date.now();
+    moveTo(q.index + 1);
+  }
+
+  function onVideoPlaying(e) {
+    if (isMainVideoEvent(e)) errorSkips = 0;
+  }
+
+  function playabilityStatus() {
+    const player = document.getElementById('movie_player');
+    if (!player || typeof player.getPlayerResponse !== 'function') return undefined;
+    return player.getPlayerResponse()?.playabilityStatus?.status;
+  }
+
+  function checkPlayerError() {
+    const q = readQueue();
+    if (!isTracking(q) || !isSkippableStatus(playabilityStatus()) || errorSkips >= MAX_ERROR_SKIPS) {
+      errorSince = 0;
+      return;
+    }
+    if (!errorSince) errorSince = Date.now();
+    else if (Date.now() - errorSince >= ERROR_SKIP_MS) {
+      errorSince = 0;
+      errorSkips++;
+      moveTo(q.index + 1);
+    }
+  }
+
+  function renderMini() {
+    const q = readQueue();
+    const finished = !q && Date.now() < finishedUntil;
+    if (location.pathname !== '/watch' || (!q && !finished)) {
+      mini?.remove();
+      mini = null;
+      return;
+    }
+    if (!mini) {
+      mini = el('div', { id: 'ycp-mini', role: 'region', 'aria-label': 'Channel queue' });
+      document.body.append(mini);
+    }
+    const button = (text, title, onclick, disabled = false) => {
+      const b = el('button', { type: 'button', text, title, 'aria-label': title, onclick });
+      b.disabled = disabled;
+      return b;
+    };
+    const stop = button('■', 'Stop queue', stopQueue);
+    if (finished) {
+      mini.replaceChildren(el('span', { className: 'ycp-info', text: 'Queue finished' }));
+    } else if (q.paused) {
+      mini.replaceChildren(
+        el('span', { className: 'ycp-info', text: 'Queue paused' }),
+        button(`Back to #${q.index + 1}`, `Back to #${q.index + 1}`, () => moveTo(q.index)),
+        stop,
+      );
+    } else {
+      mini.replaceChildren(
+        el('span', {
+          className: 'ycp-info',
+          text: `${q.channelName} · ${ORDER_LABEL[q.order]} · ${q.index + 1} / ${q.ids.length}`,
+        }),
+        button('◀', 'Previous', () => moveTo(q.index - 1), q.index === 0),
+        button('▶', 'Next', () => moveTo(q.index + 1)),
+        stop,
+      );
+    }
+  }
+
+  onPage(syncWatch);
+  document.addEventListener('ended', onVideoEnded, true);
+  document.addEventListener('playing', onVideoPlaying, true);
+  setInterval(checkPlayerError, 1000);
 
   // ── start ──
 

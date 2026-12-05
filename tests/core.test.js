@@ -83,19 +83,28 @@ test('resumeIndex finds the last played id or starts at 0', () => {
   assert.equal(core.resumeIndex(['a', 'b', 'c'], null), 0);
 });
 
+test('isSkippableStatus skips broken videos but never sign-in or bot checks', () => {
+  assert.equal(core.isSkippableStatus('ERROR'), true);
+  assert.equal(core.isSkippableStatus('UNPLAYABLE'), true);
+  for (const s of ['OK', 'LOGIN_REQUIRED', 'AGE_CHECK_REQUIRED', 'CONTENT_CHECK_REQUIRED', 'LIVE_STREAM_OFFLINE', undefined]) {
+    assert.equal(core.isSkippableStatus(s), false, String(s));
+  }
+});
+
 test('decideOnWatch', async (t) => {
   const q = { channelId: 'UC1', channelName: 'X', kinds: ['videos'], order: 'oldest', ids: ['a', 'b', 'c'], index: 1, paused: false };
   await t.test('no queue → none', () => assert.deepEqual(core.decideOnWatch(null, 'a', 0, 1000), { action: 'none' }));
   await t.test('queued video → track', () => assert.deepEqual(core.decideOnWatch(q, 'b', 0, 1000), { action: 'track', index: 1 }));
   await t.test('other queue item → track at its index', () =>
     assert.deepEqual(core.decideOnWatch(q, 'a', 0, 1000), { action: 'track', index: 0 }));
-  await t.test('foreign video right after end → redirect to next', () =>
-    assert.deepEqual(core.decideOnWatch(q, 'x', 5000, 9000), { action: 'redirect', index: 2 }));
+  // On "ended" the controller has already advanced queue.index, so a hijack goes back to queue.index.
+  await t.test('foreign video right after end → redirect to the current queue item', () =>
+    assert.deepEqual(core.decideOnWatch(q, 'x', 5000, 9000), { action: 'redirect', index: 1 }));
+  await t.test('redirect works for the last item too', () =>
+    assert.deepEqual(core.decideOnWatch({ ...q, index: 2 }, 'x', 5000, 6000), { action: 'redirect', index: 2 }));
   await t.test('foreign video after the 8 s window → pause', () =>
     assert.deepEqual(core.decideOnWatch(q, 'x', 5000, 14000), { action: 'pause' }));
   await t.test('foreign video with no recent end → pause', () =>
     assert.deepEqual(core.decideOnWatch(q, 'x', 0, 1000), { action: 'pause' }));
-  await t.test('nothing left to redirect to → pause', () =>
-    assert.deepEqual(core.decideOnWatch({ ...q, index: 2 }, 'x', 5000, 6000), { action: 'pause' }));
   await t.test('no video id → none', () => assert.deepEqual(core.decideOnWatch(q, null, 0, 1000), { action: 'none' }));
 });
