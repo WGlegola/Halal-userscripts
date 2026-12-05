@@ -163,3 +163,54 @@ test('fullscreenPlacement gives up on a control bar it cannot place against', ()
   assert.equal(core.fullscreenPlacement({ left: 12, top: 1200, width: 1900, height: 60 }, 1080), null);
   assert.equal(core.fullscreenPlacement({ left: 12, top: 40, width: 1900, height: 60 }, 1080), null);
 });
+
+const mk = (ids, index, order) => ({
+  channelId: 'UC1', channelName: 'C', kinds: ['videos', 'shorts'], order, index, paused: false,
+  ids, titles: ids.map((id) => 'T' + id), durations: ids.map(() => '1:00'), types: ids.map(() => 'video'),
+});
+const fresh = (ids) => ids.map((id) => ({ id, playable: true, title: 'T' + id, duration: '2:00', kind: 'short' }));
+
+test('applyIncremental appends new uploads at the end for oldest first', () => {
+  const { queue, added } = core.applyIncremental(mk(['a', 'b', 'c'], 1, 'oldest'), fresh(['e', 'd', 'c', 'b']));
+  assert.equal(added, 2);
+  assert.deepEqual(queue.ids, ['a', 'b', 'c', 'd', 'e']);
+  assert.equal(queue.index, 1);
+  assert.deepEqual(queue.titles.slice(3), ['Td', 'Te']);
+  assert.deepEqual(queue.types.slice(3), ['short', 'short']);
+  assert.deepEqual(queue.newIds, ['d', 'e']);
+});
+
+test('applyIncremental puts new uploads at the top for newest first and keeps the current video', () => {
+  const { queue, added } = core.applyIncremental(mk(['c', 'b', 'a'], 1, 'newest'), fresh(['e', 'd', 'c']));
+  assert.equal(added, 2);
+  assert.deepEqual(queue.ids, ['e', 'd', 'c', 'b', 'a']);
+  assert.equal(queue.ids[queue.index], 'b');
+});
+
+test('applyIncremental with nothing new leaves the queue as it was', () => {
+  const before = mk(['a', 'b'], 0, 'oldest');
+  const { queue, added } = core.applyIncremental(before, fresh(['b', 'a']));
+  assert.equal(added, 0);
+  assert.deepEqual(queue.ids, before.ids);
+});
+
+test('needsFullSync only when the first page may not reach back to the queue', () => {
+  const q = mk(['a', 'b'], 0, 'oldest');
+  assert.equal(core.needsFullSync(q, fresh(['x', 'y']), true), true);
+  assert.equal(core.needsFullSync(q, fresh(['x', 'b']), true), false);
+  assert.equal(core.needsFullSync(q, fresh(['x', 'y']), false), false);
+});
+
+test('rebaseQueue swaps in a full list and keeps the current video', () => {
+  const { queue, added } = core.rebaseQueue(mk(['a', 'b', 'c'], 1, 'oldest'), fresh(['a', 'b', 'c', 'd']));
+  assert.equal(added, 1);
+  assert.deepEqual(queue.ids, ['a', 'b', 'c', 'd']);
+  assert.equal(queue.index, 1);
+  assert.deepEqual(queue.newIds, ['d']);
+  assert.deepEqual(queue.titles, ['Ta', 'Tb', 'Tc', 'Td']);
+});
+
+test('rebaseQueue stays at the same position when the current video was deleted', () => {
+  const { queue } = core.rebaseQueue(mk(['a', 'b', 'c'], 1, 'oldest'), fresh(['a', 'c', 'd']));
+  assert.equal(queue.ids[queue.index], 'c');
+});

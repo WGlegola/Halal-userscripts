@@ -97,3 +97,17 @@ video. In fullscreen the panel now follows the player's controls: positioned 8 p
 and an open list closes when it hides. If the control bar has no usable box (hidden behind an
 error screen) the panel keeps its default bottom-left spot. Chosen over hiding it outright or
 moving the controls into YouTube's player bar.
+
+## Addendum — sync with new uploads (2026-12-05)
+
+- **⟳** on the watch-page panel syncs the running queue now; the panel briefly shows
+  `+N new` (`+N new at the top` for newest first) or `Up to date`.
+- **Autosync:** before finishing the queue (new items keep it playing), and whenever the last sync
+  is over 30 minutes old while a queue is open on a watch page (checked every minute, so returning
+  to an idle tab syncs too).
+- **Cheap check:** only the first page (100 newest) of each list the selection needs. If the base
+  list has more pages and none of its first page is already in the queue, more than a page was
+  uploaded since: reload the full list instead (which also drops deleted videos).
+- **Placement:** oldest first appends new items at the end; newest first puts them at the top, by
+  date, and shifts the current position so the playing video stays current (user's choice).
+- New items carry a **New** tag in the list until played. Resume already reloads the full list.

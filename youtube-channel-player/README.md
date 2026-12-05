@@ -12,7 +12,7 @@ in that order, one video after another.
 </p>
 
 **[⬇ Install](https://raw.githubusercontent.com/WGlegola/Halal-userscripts/main/youtube-channel-player/youtube-channel-player.user.js)** ·
-version 0.4.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
+version 0.5.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
 ([Tampermonkey](https://www.tampermonkey.net/), [Violentmonkey](https://violentmonkey.github.io/))
 
 ## Features
@@ -24,6 +24,7 @@ version 0.4.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), C
 - **Queue list** — every item with thumbnail, title, length and a **Video** / **Short** / **Live**
   tag; click any row to jump there.
 - **Resume** — remembers where you got to on each channel, per selection.
+- **Stays in sync** — picks up new uploads by itself (or on **⟳**) while you watch.
 - **Light and dark** — follows YouTube's theme.
 - **Out of the way in fullscreen** — shows and hides together with YouTube's player controls.
 - **Big channels** — thousands of uploads load in seconds, with a live count.
@@ -65,8 +66,8 @@ selected type says **Nothing to play**.
 <img src="screenshots/queue-bar.png" width="353" alt="The queue bar: channel, order, position, previous, next, list and stop buttons">
 
 A small bar sits at the bottom left of the video page:
-**channel · order · position** (`10 / 6212`), then **◀** previous, **▶** next, **☰** list and
-**■** stop.
+**channel · order · position** (`10 / 6212`), then **◀** previous, **▶** next, **⟳** sync,
+**☰** list and **■** stop.
 
 **In fullscreen** it behaves like YouTube's own controls: it appears just above the progress bar
 when you move the mouse and fades out with them, so nothing covers the video while you watch.
@@ -78,7 +79,15 @@ Click **☰** to open the whole queue above the bar (screenshot at the top). Ear
 dimmed, the current one is highlighted and kept in view, and clicking a row jumps to it.
 **☰** again or **Esc** closes it; otherwise it stays open from video to video.
 
-### 4. Wandering off
+### 4. New uploads
+
+A running queue keeps itself up to date: it checks for new uploads every 30 minutes, when you come
+back to the tab, and before it finishes (so an oldest-first queue rolls straight on into anything
+new). **⟳** checks right away and says `+3 new` or `Up to date`. New items are tagged **New** in
+the list — at the end for oldest first, at the top for newest first (the playing video stays put).
+A check reads only the 100 newest uploads; after a longer break it reloads the whole list.
+
+### 5. Wandering off
 
 <img src="screenshots/queue-paused.png" width="274" alt="Queue paused, with a Back to #10 button">
 

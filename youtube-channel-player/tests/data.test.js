@@ -172,3 +172,20 @@ test('resolveChannelId rejects a non-channel result', async () => {
   fakeFetch(() => ({ endpoint: { browseEndpoint: { browseId: 'VLfoo' } } }));
   await assert.rejects(ycp.resolveChannelId({ by: 'path', path: '/@notachannel' }));
 });
+
+test('fetchSync reads only first pages when they reach back to the queue', async () => {
+  const calls = fakeFetch(serve(CHANNEL));
+  const queue = { channelId: 'UCx', kinds: ['videos', 'shorts'], order: 'oldest', ids: ['e', 'd', 'c'], index: 0 };
+  const result = await ycp.fetchSync(queue);
+  assert.equal(result.mode, 'incremental');
+  assert.deepEqual(ids(result.items), ['a', 'b', 'c']);
+  assert.equal(calls.some((c) => c.body.continuation), false);
+});
+
+test('fetchSync reloads the full list when the first page does not reach the queue', async () => {
+  fakeFetch(serve(CHANNEL));
+  const queue = { channelId: 'UCx', kinds: ['videos', 'shorts'], order: 'oldest', ids: ['zz'], index: 0 };
+  const result = await ycp.fetchSync(queue);
+  assert.equal(result.mode, 'full');
+  assert.deepEqual(ids(result.items), ['e', 'd', 'c', 'b', 'a']);
+});

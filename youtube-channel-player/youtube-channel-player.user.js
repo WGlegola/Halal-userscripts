@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Channel Player
 // @namespace    halal-userscripts
-// @version      0.4.0
+// @version      0.5.0
 // @description  Play a channel's videos, shorts and lives in order — newest or oldest first.
 // @match        https://www.youtube.com/*
 // @grant        none
@@ -74,6 +74,60 @@
       titles: ids.map((id) => byId.get(id)?.title || ''),
       durations: ids.map((id) => byId.get(id)?.duration ?? null),
       types: ids.map((id) => byId.get(id)?.kind ?? null),
+    };
+  }
+
+  // ── sync with new uploads ──
+
+  // Adds uploads the queue hasn't seen (fresh: newest first, already filtered and tagged) where
+  // their date puts them: the end for oldest first, the top for newest first (the playing video
+  // stays current). Columns a queue doesn't have (older versions) are left for the backfill.
+  function applyIncremental(queue, fresh) {
+    const known = new Set(queue.ids);
+    const found = fresh.filter((it) => !known.has(it.id));
+    if (!found.length) return { queue, added: 0 };
+    const ordered = queue.order === 'oldest' ? [...found].reverse() : found;
+    const meta = { ids: ordered.map((it) => it.id), ...metaFor(ordered.map((it) => it.id), ordered) };
+    const atEnd = queue.order === 'oldest';
+    const join = (name) => (queue[name] ? (atEnd ? [...queue[name], ...meta[name]] : [...meta[name], ...queue[name]]) : undefined);
+    return {
+      queue: {
+        ...queue,
+        ids: join('ids'),
+        titles: join('titles'),
+        durations: join('durations'),
+        types: join('types'),
+        index: atEnd ? queue.index : queue.index + ordered.length,
+        newIds: [...(queue.newIds || []), ...meta.ids],
+      },
+      added: ordered.length,
+    };
+  }
+
+  // The first page reaches back to the queue unless it is full and none of it is queued yet.
+  function needsFullSync(queue, fresh, baseHasMore) {
+    const known = new Set(queue.ids);
+    return baseHasMore && !fresh.some((it) => known.has(it.id));
+  }
+
+  // Swaps in a freshly loaded full list (in queue order), keeping the playing video current; if it
+  // was deleted, the queue stays at the same position.
+  function rebaseQueue(queue, items) {
+    const ids = items.map((it) => it.id);
+    let index = ids.indexOf(queue.ids[queue.index]);
+    if (index < 0) index = Math.max(0, Math.min(queue.index, ids.length - 1));
+    const old = new Set(queue.ids);
+    const newcomers = ids.filter((id) => !old.has(id));
+    const stillThere = new Set(ids);
+    return {
+      queue: {
+        ...queue,
+        ids,
+        ...metaFor(ids, items),
+        index,
+        newIds: [...(queue.newIds || []).filter((id) => stillThere.has(id)), ...newcomers],
+      },
+      added: newcomers.length,
     };
   }
 
@@ -273,6 +327,28 @@
     return buildQueue(Object.fromEntries(lists.map((list, i) => [list, fetched[i]])), kinds, order);
   }
 
+  // The 100 newest uploads of each list the selection needs, filtered and tagged, newest first.
+  async function loadNewest(channelId, kinds) {
+    const lists = planFetch(kinds);
+    if (!lists) return { items: [], hasMore: false };
+    const pages = await Promise.all(
+      lists.map((list) =>
+        innertube('browse', { browseId: 'VL' + playlistIdFor(channelId, list) }, isFirstPage).then(extractPlaylistPage),
+      ),
+    );
+    const byList = Object.fromEntries(lists.map((list, i) => [list, pages[i].items]));
+    return { items: buildQueue(byList, kinds, 'newest'), hasMore: !!pages[0].continuation };
+  }
+
+  // What a sync should apply: the first pages, or the whole list when they don't reach the queue.
+  async function fetchSync(queue) {
+    const { items, hasMore } = await loadNewest(queue.channelId, queue.kinds);
+    if (needsFullSync(queue, items, hasMore)) {
+      return { mode: 'full', items: await loadQueue(queue.channelId, queue.kinds, queue.order) };
+    }
+    return { mode: 'incremental', items };
+  }
+
   const channelIdCache = new Map();
 
   async function resolveChannelId(ref) {
@@ -289,6 +365,7 @@
     module.exports = {
       innertube,
       fetchList,
+      fetchSync,
       loadQueue,
       resolveChannelId,
       parseChannelPath,
@@ -303,6 +380,9 @@
       shouldCountError,
       decideOnWatch,
       nextEndedAt,
+      applyIncremental,
+      needsFullSync,
+      rebaseQueue,
       miniHidden,
       fullscreenPlacement,
     };
@@ -425,10 +505,12 @@
   const STYLE = `
     #ycp-panel, #ycp-mini { --ycp-text: #0f0f0f; --ycp-text-2: #606060; --ycp-bg: #fff; --ycp-chip: rgba(0, 0, 0, .05);
       --ycp-hover: rgba(0, 0, 0, .1); --ycp-on-bg: #0f0f0f; --ycp-on-text: #fff; --ycp-shadow: rgba(0, 0, 0, .25);
-      --ycp-short: #c00030; --ycp-short-bg: rgba(255, 0, 51, .1); --ycp-live: #fff; --ycp-live-bg: #cc0000; }
+      --ycp-short: #c00030; --ycp-short-bg: rgba(255, 0, 51, .1); --ycp-live: #fff; --ycp-live-bg: #cc0000;
+      --ycp-new: #065fd4; --ycp-new-bg: rgba(6, 95, 212, .1); }
     html[dark] #ycp-panel, html[dark] #ycp-mini { --ycp-text: #f1f1f1; --ycp-text-2: #aaa; --ycp-bg: #212121;
       --ycp-chip: rgba(255, 255, 255, .1); --ycp-hover: rgba(255, 255, 255, .2); --ycp-on-bg: #f1f1f1;
-      --ycp-on-text: #0f0f0f; --ycp-shadow: rgba(0, 0, 0, .6); --ycp-short: #ff6b86; --ycp-short-bg: rgba(255, 78, 106, .16); }
+      --ycp-on-text: #0f0f0f; --ycp-shadow: rgba(0, 0, 0, .6); --ycp-short: #ff6b86; --ycp-short-bg: rgba(255, 78, 106, .16);
+      --ycp-new: #3ea6ff; --ycp-new-bg: rgba(62, 166, 255, .16); }
     #ycp-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px;
       font: 500 14px/20px Roboto, Arial, sans-serif; color: var(--ycp-text); }
     #ycp-panel.ycp-floating { position: fixed; right: 16px; bottom: 16px; z-index: 2100; margin: 0;
@@ -470,6 +552,7 @@
       color: var(--ycp-text-2); background: var(--ycp-chip); }
     #ycp-list .ycp-kind-short { color: var(--ycp-short); background: var(--ycp-short-bg); }
     #ycp-list .ycp-kind-live { color: var(--ycp-live); background: var(--ycp-live-bg); }
+    #ycp-list .ycp-kind-new { color: var(--ycp-new); background: var(--ycp-new-bg); }
   `;
 
   function injectStyles() {
@@ -551,7 +634,7 @@
         }
         const ids = items.map((it) => it.id);
         const index = resume ? resumeIndex(ids, savedProgress()) : 0;
-        const queue = { channelId, channelName, kinds, order, ids, index, paused: false };
+        const queue = { channelId, channelName, kinds, order, ids, index, paused: false, syncedAt: Date.now() };
         // Titles make the list readable but are optional: drop them if storage is too full.
         const withTitles = { ...queue, ...metaFor(ids, items) };
         if (!writeQueue(withTitles)) writeQueue(queue);
@@ -650,10 +733,7 @@
     const q = readQueue();
     if (!q || index < 0) return;
     if (index >= q.ids.length) {
-      writeQueue(null);
-      finishedUntil = Date.now() + FINISHED_SHOW_MS;
-      setTimeout(renderMini, FINISHED_SHOW_MS + 100);
-      renderMini();
+      finishOrExtend();
       return;
     }
     q.index = index;
@@ -661,6 +741,80 @@
     writeQueue(q);
     renderMini();
     goToVideo(q.ids[index]);
+  }
+
+  function finishQueue() {
+    writeQueue(null);
+    finishedUntil = Date.now() + FINISHED_SHOW_MS;
+    setTimeout(renderMini, FINISHED_SHOW_MS + 100);
+    renderMini();
+  }
+
+  // At the end, check for new uploads first: oldest first keeps playing them.
+  async function finishOrExtend() {
+    // There is no queued next video to send YouTube's autoplay back to: let it go (the queue
+    // pauses) and pick up again below if new uploads arrived.
+    lastEndedAt = 0;
+    await syncNow('end');
+    const q = readQueue();
+    if (q && q.order === 'oldest' && q.index + 1 < q.ids.length) moveTo(q.index + 1);
+    else if (q) finishQueue();
+  }
+
+  // ── sync with new uploads ──
+
+  const AUTOSYNC_MS = 30 * 60 * 1000;
+  const SYNC_NOTE_MS = 5000;
+  let syncing = false;
+  let syncNote = '';
+  let syncNoteTimer = null;
+
+  function showSyncNote(text) {
+    syncNote = text;
+    clearTimeout(syncNoteTimer);
+    if (text) {
+      syncNoteTimer = setTimeout(() => {
+        syncNote = '';
+        renderMini();
+      }, SYNC_NOTE_MS);
+    }
+  }
+
+  const sameQueue = (a, b) => a && b && a.channelId === b.channelId && a.order === b.order && a.kinds.join() === b.kinds.join();
+
+  // Fetches what's new, then applies it to the queue as it is *now* (the user may have moved on
+  // while the request ran). Returns how many items were added.
+  async function syncNow(reason) {
+    const q = readQueue();
+    if (!q || syncing) return 0;
+    syncing = true;
+    renderMini();
+    try {
+      const result = await fetchSync(q);
+      const current = readQueue();
+      if (!sameQueue(q, current)) return 0;
+      const { queue, added } = result.mode === 'full' ? rebaseQueue(current, result.items) : applyIncremental(current, result.items);
+      queue.syncedAt = Date.now();
+      if (!writeQueue(queue)) writeQueue({ ...queue, titles: undefined, durations: undefined, types: undefined });
+      if (added) listKey = null;
+      const where = queue.order === 'newest' ? ' at the top' : '';
+      showSyncNote(added ? `+${added} new${where}` : reason === 'button' ? 'Up to date' : '');
+      return added;
+    } catch (err) {
+      log('sync failed', err);
+      if (reason === 'button') showSyncNote("Couldn't sync — try again");
+      return 0;
+    } finally {
+      syncing = false;
+      renderMini();
+    }
+  }
+
+  function autoSync() {
+    const q = readQueue();
+    if (q && location.pathname === '/watch' && !document.hidden && Date.now() - (q.syncedAt || 0) > AUTOSYNC_MS) {
+      syncNow('auto');
+    }
   }
 
   function stopQueue() {
@@ -677,6 +831,11 @@
     if (decision.action === 'track') {
       q.index = decision.index;
       q.paused = false;
+      const playing = q.ids[q.index];
+      if (q.newIds?.includes(playing)) {
+        q.newIds = q.newIds.filter((id) => id !== playing);
+        listRows[q.index]?.querySelector('.ycp-kind-new')?.remove();
+      }
       writeQueue(q);
       saveProgress(q);
     } else if (decision.action === 'redirect') {
@@ -782,6 +941,7 @@
         el('img', { loading: 'lazy', alt: '', width: '96', height: '54', src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` }),
         el('span', { className: 'ycp-title', text: title }),
         el('span', { className: 'ycp-meta' }, [
+          ...(q.newIds?.includes(id) ? [el('span', { className: 'ycp-kind ycp-kind-new', text: 'New' })] : []),
           ...(kind ? [el('span', { className: `ycp-kind ycp-kind-${kind}`, text: KIND_LABEL_ONE[kind] })] : []),
           el('span', { className: 'ycp-dur', text: q.durations?.[i] || '' }),
         ]),
@@ -875,12 +1035,14 @@
     const open = isListOpen();
     const listButton = button('☰', open ? 'Hide list' : 'Show list', () => setListOpen(!open));
     listButton.setAttribute('aria-expanded', String(open));
+    const syncButton = button(syncing ? '⟳…' : '⟳', 'Sync with new uploads', () => syncNow('button'), syncing);
     if (finished) {
       controls.replaceChildren(el('span', { className: 'ycp-info', text: 'Queue finished' }));
     } else if (q.paused) {
       controls.replaceChildren(
         el('span', { className: 'ycp-info', text: 'Queue paused' }),
         button(`Back to #${q.index + 1}`, `Back to #${q.index + 1}`, () => userMove(q.index)),
+        syncButton,
         listButton,
         stop,
       );
@@ -892,6 +1054,7 @@
         }),
         button('◀', 'Previous', () => userMove(q.index - 1), q.index === 0),
         button('▶', 'Next', () => userMove(q.index + 1)),
+        syncButton,
         listButton,
         stop,
       );
@@ -899,6 +1062,7 @@
         controls.append(el('span', { className: 'ycp-note', text: `Stopped after ${MAX_ERROR_SKIPS} unplayable videos — ▶ to go on` }));
       }
     }
+    if (syncNote && !finished) controls.append(el('span', { className: 'ycp-note', text: syncNote }));
     renderList(q);
     updateMiniVisibility();
   }
@@ -950,6 +1114,8 @@
   document.addEventListener('playing', onVideoPlaying, true);
   document.addEventListener('keydown', onListKey, true);
   setInterval(checkPlayerError, 1000);
+  setInterval(autoSync, 60 * 1000);
+  document.addEventListener('visibilitychange', autoSync);
 
   // ── start ──
 
