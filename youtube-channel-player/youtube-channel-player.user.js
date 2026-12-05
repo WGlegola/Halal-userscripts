@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Channel Player
 // @namespace    halal-userscripts
-// @version      0.8.0
+// @version      0.9.0
 // @description  Play a channel's videos, shorts and lives in order — newest or oldest first.
 // @match        https://www.youtube.com/*
 // @grant        none
@@ -328,6 +328,114 @@
     for (let i = queue.index + 1; i < queue.ids.length; i++) if (pending.has(queue.ids[i])) return i;
     for (let i = 0; i < queue.index; i++) if (pending.has(queue.ids[i])) return i;
     return queue.ids.length;
+  }
+
+  // ── export / import ──
+
+  const EXPORT_APP = 'youtube-channel-player';
+  const VIDEO_ID = /^[\w-]{11}$/;
+  const SOURCE_ORDERS = { channel: ['oldest', 'newest'], playlist: ['forward', 'reverse'] };
+
+  const buildExport = (lists, now) => ({ app: EXPORT_APP, version: 1, exportedAt: now, lists });
+
+  // One list from a file, keeping only known fields with sane values; null if it can't be used.
+  function cleanList(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const source = raw.source || 'channel';
+    if (typeof raw.id !== 'string' || !raw.id || raw.id.length > 100) return null;
+    if (!SOURCE_ORDERS[source]?.includes(raw.order)) return null;
+    const text = (v) => (typeof v === 'string' ? v.slice(0, 300) : '');
+    const count = (v) => (Number.isInteger(v) && v > 0 ? v : null);
+    const time = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
+    const videoIds = (v) => v.filter((id) => typeof id === 'string' && VIDEO_ID.test(id));
+    const l = { id: raw.id, source, name: text(raw.name || raw.channelName) };
+    if (source === 'channel') {
+      const kinds = Array.isArray(raw.kinds) ? KINDS.filter((k) => raw.kinds.includes(k)) : [];
+      if (typeof raw.channelId !== 'string' || !/^UC[\w-]{22}$/.test(raw.channelId) || !kinds.length) return null;
+      Object.assign(l, { channelId: raw.channelId, kinds });
+    } else {
+      if (typeof raw.playlistId !== 'string' || !/^[\w-]{2,64}$/.test(raw.playlistId)) return null;
+      Object.assign(l, { playlistId: raw.playlistId, owner: text(raw.owner) });
+    }
+    Object.assign(l, {
+      order: raw.order,
+      lastId: typeof raw.lastId === 'string' && VIDEO_ID.test(raw.lastId) ? raw.lastId : null,
+      lastTitle: text(raw.lastTitle),
+      position: count(raw.position),
+      total: count(raw.total),
+      createdAt: time(raw.createdAt),
+      updatedAt: time(raw.updatedAt),
+    });
+    if (Array.isArray(raw.seenIds)) l.seenIds = videoIds(raw.seenIds);
+    if (Array.isArray(raw.newIds)) l.newIds = videoIds(raw.newIds);
+    if (typeof raw.newMore === 'boolean') l.newMore = raw.newMore;
+    if (Number.isFinite(raw.checkedAt)) l.checkedAt = raw.checkedAt;
+    return l;
+  }
+
+  function parseExport(text) {
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      // handled below
+    }
+    if (!data || data.app !== EXPORT_APP || !data.lists || typeof data.lists !== 'object' || Array.isArray(data.lists)) {
+      const err = new Error('not an export');
+      err.userMessage = "This file isn't a YouTube Channel Player export.";
+      throw err;
+    }
+    const lists = {};
+    let skipped = 0;
+    for (const raw of Object.values(data.lists)) {
+      const l = cleanList(raw);
+      if (l) lists[l.id] = l;
+      else skipped++;
+    }
+    return { lists, skipped };
+  }
+
+  const sameSelection = (a, b) =>
+    a.source === b.source && (a.source === 'playlist' ? a.playlistId === b.playlistId : a.channelId === b.channelId && sameKinds(a.kinds, b.kinds));
+
+  // Two copies of one list: the later activity wins; finished copies of the same selection pool
+  // what was seen.
+  function mergeList(a, b) {
+    const [win, lose] = (b.updatedAt || 0) > (a.updatedAt || 0) ? [b, a] : [a, b];
+    const out = { ...win };
+    if (win.seenIds && lose.seenIds && sameSelection(win, lose)) {
+      out.seenIds = [...new Set([...win.seenIds, ...lose.seenIds])];
+      if (win.newIds) out.newIds = findNew(out.seenIds, win.newIds);
+    }
+    return out;
+  }
+
+  // Imported lists into the saved ones. Nothing is removed; a list saved separately in two browsers
+  // (same source, selection and order) becomes one, under the id it has here.
+  function mergeLists(local, incoming) {
+    const lists = { ...local };
+    const added = [];
+    const updated = [];
+    for (const inc of Object.values(incoming)) {
+      const target = lists[inc.id] || findDuplicate(lists, inc);
+      if (!target) {
+        lists[inc.id] = inc;
+        added.push(inc.id);
+        continue;
+      }
+      const merged = mergeList(target, { ...inc, id: target.id });
+      if (JSON.stringify(merged) !== JSON.stringify(target)) {
+        lists[target.id] = merged;
+        updated.push(target.id);
+      }
+    }
+    return { lists, added, updated };
+  }
+
+  function importSummary({ added, updated }, skipped) {
+    const extra = skipped ? ` (${skipped} skipped)` : '';
+    if (!added.length && !updated.length) return `Already up to date${extra}`;
+    return `Imported: ${added.length} added, ${updated.length} updated${extra}`;
   }
 
   // ── lists of any source (channels, playlists) ──
@@ -754,6 +862,10 @@
       newLabel,
       activeListId,
       newTagsKey,
+      buildExport,
+      parseExport,
+      mergeLists,
+      importSummary,
       resumePlan,
       nextIndex,
       isSkippableStatus,
@@ -1044,8 +1156,8 @@
     #ycp-manager button.ycp-primary { background: var(--ycp-on-bg); color: var(--ycp-on-text); }
     #ycp-manager .ycp-removed { display: flex; align-items: center; justify-content: space-between; color: var(--ycp-text-2); }
     #ycp-manager .ycp-empty { padding: 24px 8px; margin: 0; }
-    #ycp-manager footer { display: flex; justify-content: flex-end; padding: 12px 20px 16px; }
-    #ycp-manager footer:empty { padding: 8px; }
+    #ycp-manager footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; }
+    #ycp-manager footer .ycp-saved-status { margin-right: auto; }
     #ycp-list .ycp-kind-new { color: var(--ycp-new); background: var(--ycp-new-bg); }
     #ycp-manager .ycp-new-tag { margin-left: 8px; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: 500;
       color: var(--ycp-new); background: var(--ycp-new-bg); }
@@ -1684,6 +1796,7 @@
 
   function closeManager() {
     finishUndo();
+    importNote = '';
     editor = null;
     highlight = new Set();
     managerEl?.remove();
@@ -1715,8 +1828,57 @@
     managerEl.querySelector('.ycp-lists').replaceChildren(...(rows.length ? rows : [empty]));
     managerEl.querySelector('h2').textContent = lists.length ? `Saved lists (${lists.length})` : 'Saved lists';
     managerEl.querySelector('footer').replaceChildren(
+      el('span', { className: 'ycp-saved-status', role: 'status', text: importNote }),
+      ...(lists.length ? [el('button', { type: 'button', text: '⤓ Export', title: 'Save all lists to a file', onclick: exportLists })] : []),
+      el('button', { type: 'button', text: '⤒ Import', title: 'Add lists from an exported file', onclick: chooseImport }),
       ...(lists.length > 1 ? [el('button', { type: 'button', text: 'Remove all', onclick: removeAll })] : []),
     );
+  }
+
+  // ── export / import ──
+
+  let importNote = '';
+
+  function exportLists() {
+    const now = new Date();
+    const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    const blob = new Blob([JSON.stringify(buildExport(readLists(), now.getTime()))], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = el('a', { href: url, download: `youtube-channel-player-lists-${day}.json` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  let importInput = null;
+
+  // One hidden file input kept in the page (Safari won't always open a detached one).
+  function chooseImport() {
+    if (!importInput) {
+      importInput = el('input', { type: 'file', accept: '.json,application/json', hidden: '' });
+      importInput.addEventListener('change', () => {
+        const file = importInput.files[0];
+        importInput.value = '';
+        if (file) importFile(file);
+      });
+      document.body.append(importInput);
+    }
+    importInput.click();
+  }
+
+  async function importFile(file) {
+    try {
+      const { lists, skipped } = parseExport(await file.text());
+      const result = mergeLists(readLists(), lists);
+      if (!writeLists(result.lists)) throw Object.assign(new Error('write failed'), { userMessage: "Couldn't save: browser storage is full." });
+      importNote = importSummary(result, skipped);
+      highlight = new Set([...result.added, ...result.updated]);
+    } catch (err) {
+      log(err);
+      importNote = err.userMessage || "Couldn't read that file.";
+    }
+    renderManager();
   }
 
   const statusOf = (text) => el('span', { className: 'ycp-saved-status', role: 'status', text: text || '' });

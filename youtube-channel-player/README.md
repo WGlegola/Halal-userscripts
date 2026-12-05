@@ -16,7 +16,7 @@ Playlists play in their own order or reversed. YouTube's autoplay can't pull you
 </p>
 
 **[⬇ Install](https://raw.githubusercontent.com/WGlegola/Halal-userscripts/main/youtube-channel-player/youtube-channel-player.user.js)** ·
-version 0.8.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
+version 0.9.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
 ([Tampermonkey](https://www.tampermonkey.net/), [Violentmonkey](https://violentmonkey.github.io/))
 
 Find it useful? Tips are welcome: [☕ Buy me a coffee](https://buymeacoffee.com/wojciechg).
@@ -36,6 +36,8 @@ Find it useful? Tips are welcome: [☕ Buy me a coffee](https://buymeacoffee.com
 - **Queue list:** every item with its thumbnail, title, length and a **Video** / **Short** /
   **Live** tag. Click any row to jump there.
 - **Stays in sync:** picks up new uploads by itself, or when you press **⟳**, while you watch.
+- **Export / import:** take your lists to another browser, or keep a backup. Importing merges
+  instead of overwriting.
 - **Light and dark:** follows YouTube's theme.
 - **Out of the way in fullscreen:** shows and hides together with YouTube's player controls.
 - **Big channels:** thousands of uploads load in seconds, with a live count.
@@ -91,7 +93,7 @@ Lists are shown most recently watched first:
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="screenshots/saved-lists-dark.png">
-    <img src="screenshots/saved-lists-light.png" width="680" alt="The Saved lists window: a new playlist being added from a pasted link, and three saved lists with progress and Continue / Edit / Start over / Remove">
+    <img src="screenshots/saved-lists-light.png" width="680" alt="The Saved lists window: a new playlist being added from a pasted link, three saved lists with progress and Continue / Edit / Start over / Remove, and Export / Import / Remove all at the bottom">
   </picture>
 </p>
 
@@ -104,6 +106,15 @@ Lists are shown most recently watched first:
   selection, Continue finds it there.
 - **↺ Start over:** goes back to the first item, and forgets which videos you've seen.
 - **🗑 Remove:** the list goes away, with a few seconds to **Undo**. **Remove all** asks first.
+- **⤓ Export:** saves all your lists to a file (`youtube-channel-player-lists-<date>.json`).
+- **⤒ Import:** reads such a file, for example in another browser or after Safari cleared site
+  data. It adds and merges, and never removes anything:
+  - lists you don't have here are added,
+  - for a list you have in both places, the copy you used last wins,
+  - the same channel and selection saved separately in two browsers becomes one list,
+  - videos you've seen on finished lists are combined, so nothing old shows up as new.
+
+  The window then says what happened (`Imported: 2 added, 1 updated`) and highlights those lists.
 
 ### 3. While watching
 
@@ -186,6 +197,10 @@ to it, and **■** ends it.
   and Liked videos can't be read without your account, so they can't be saved.
 - **The running list belongs to the tab.** It survives reloads of that tab, and another tab can
   run its own. Saved lists are shared by all tabs.
+- **Saved lists live in this browser only.** They're kept in YouTube's site storage, so another
+  browser or device doesn't see them, and clearing YouTube's website data deletes them. Safari can
+  also clear a site's storage after a while without visits. **⤓ Export** now and then keeps a
+  backup; **⤒ Import** brings lists into another browser.
 - **YouTube's Shorts playlist stops at 100 items**, so the script works out Shorts itself (see
   below).
 - **New-video checks need an open YouTube tab.** A userscript has no background process, so a list

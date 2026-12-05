@@ -249,3 +249,90 @@ test('newTagsKey changes only when a list\'s new tag does', () => {
   assert.notEqual(core.newTagsKey({ ...lists, a: { ...lists.a, newIds: ['1', '2'] } }), key);
   assert.notEqual(core.newTagsKey({ ...lists, b: { id: 'b', newIds: ['x'] } }), key);
 });
+
+// ── export / import ──
+
+const chan = (over) => ({ id: 'c1', source: 'channel', channelId: 'UCHnyfMqiRRG1u-2MsSQLbXA', name: 'Veritasium', kinds: ['videos'], order: 'oldest', lastId: 'AaZ_RSt0KP8', lastTitle: 'T', position: 3, total: 9, createdAt: 10, updatedAt: 100, ...over });
+const plist = (over) => ({ id: 'p1', source: 'playlist', playlistId: 'PLkahZjV5wKe8w9GC_n2yyhx6Wj-NKzzeE', name: 'Computing', owner: 'Veritasium', order: 'forward', lastId: null, lastTitle: '', position: null, total: null, createdAt: 10, updatedAt: 100, ...over });
+const V = (n) => `vid${String(n).padStart(8, '0')}`; // 11-character video ids
+
+test('an export reads back as the same lists', () => {
+  const lists = { c1: chan({ seenIds: [V(1), V(2)], newIds: [V(3)], newMore: false, checkedAt: 50 }), p1: plist() };
+  const text = JSON.stringify(core.buildExport(lists, 777));
+  assert.equal(JSON.parse(text).app, 'youtube-channel-player');
+  assert.equal(JSON.parse(text).exportedAt, 777);
+  assert.deepEqual(core.parseExport(text), { lists, skipped: 0 });
+});
+
+test('parseExport refuses what is not an export', () => {
+  for (const text of ['', 'nope', '{}', '{"app":"other","lists":{}}', '{"app":"youtube-channel-player","lists":[]}']) {
+    assert.throws(() => core.parseExport(text), (err) => /isn't a YouTube Channel Player export/.test(err.userMessage), text);
+  }
+});
+
+test('parseExport skips malformed lists and drops unknown or bad fields', () => {
+  const text = JSON.stringify({
+    app: 'youtube-channel-player',
+    version: 1,
+    lists: {
+      ok: chan({ id: 'ok', extra: 'x', lastId: 'javascript:alert(1)', seenIds: [V(1), 5, 'bad id'] }),
+      old: { id: 'old', channelId: 'UCHnyfMqiRRG1u-2MsSQLbXA', channelName: 'Old', kinds: ['videos'], order: 'newest', lastId: null, position: null, total: null, createdAt: 0, updatedAt: 0 },
+      badChannel: chan({ id: 'badChannel', channelId: '/evil' }),
+      badKinds: chan({ id: 'badKinds', kinds: ['cats'] }),
+      badOrder: plist({ id: 'badOrder', order: 'oldest' }),
+      notObject: 'x',
+    },
+  });
+  const { lists, skipped } = core.parseExport(text);
+  assert.equal(skipped, 4);
+  assert.deepEqual(Object.keys(lists).sort(), ['ok', 'old']);
+  assert.equal('extra' in lists.ok, false);
+  assert.equal(lists.ok.lastId, null);
+  assert.deepEqual(lists.ok.seenIds, [V(1)]);
+  assert.equal(lists.old.source, 'channel');
+  assert.equal(lists.old.name, 'Old');
+});
+
+test('mergeLists adds lists it does not have and never removes any', () => {
+  const { lists, added, updated } = core.mergeLists({ c1: chan() }, { p1: plist() });
+  assert.deepEqual(Object.keys(lists).sort(), ['c1', 'p1']);
+  assert.deepEqual(added, ['p1']);
+  assert.deepEqual(updated, []);
+});
+
+test('mergeLists keeps the copy with the later activity', () => {
+  const later = chan({ lastId: 'BBBBBBBBBBB', position: 7, updatedAt: 200, createdAt: 50 });
+  const r1 = core.mergeLists({ c1: chan() }, { c1: later });
+  assert.equal(r1.lists.c1.position, 7);
+  assert.deepEqual(r1.updated, ['c1']);
+  const r2 = core.mergeLists({ c1: later }, { c1: chan() });
+  assert.equal(r2.lists.c1.position, 7);
+  assert.deepEqual(r2.updated, []);
+});
+
+test('mergeLists combines what was seen on finished lists with the same selection', () => {
+  const here = chan({ seenIds: [V(1), V(2)], newIds: [V(3), V(4)], updatedAt: 300 });
+  const there = chan({ seenIds: [V(1), V(3)], updatedAt: 200 });
+  const { lists, updated } = core.mergeLists({ c1: here }, { c1: there });
+  assert.deepEqual(lists.c1.seenIds, [V(1), V(2), V(3)]);
+  assert.deepEqual(lists.c1.newIds, [V(4)]);
+  assert.deepEqual(updated, ['c1']);
+  const restarted = chan({ updatedAt: 400 });
+  assert.equal(core.mergeLists({ c1: here }, { c1: restarted }).lists.c1.seenIds, undefined);
+});
+
+test('mergeLists joins the same channel and selection saved separately in two browsers', () => {
+  const { lists, added, updated } = core.mergeLists({ c1: chan() }, { lzz: chan({ id: 'lzz', position: 8, updatedAt: 500 }) });
+  assert.deepEqual(Object.keys(lists), ['c1']);
+  assert.equal(lists.c1.id, 'c1');
+  assert.equal(lists.c1.position, 8);
+  assert.deepEqual(added, []);
+  assert.deepEqual(updated, ['c1']);
+});
+
+test('importSummary says what an import did', () => {
+  assert.equal(core.importSummary({ added: ['a'], updated: ['b', 'c'] }, 0), 'Imported: 1 added, 2 updated');
+  assert.equal(core.importSummary({ added: [], updated: [] }, 0), 'Already up to date');
+  assert.equal(core.importSummary({ added: [], updated: [] }, 2), 'Already up to date (2 skipped)');
+  assert.equal(core.importSummary({ added: ['a'], updated: [] }, 1), 'Imported: 1 added, 0 updated (1 skipped)');
+});

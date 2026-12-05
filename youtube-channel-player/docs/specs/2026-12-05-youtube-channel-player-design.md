@@ -161,3 +161,18 @@ without opening each channel or playlist.
 3. **Compare totals.** Cheapest, but deletions hide additions and it can't say which are new.
 
 Not included: system notifications, a marker on the channel/playlist page button.
+
+## Addendum — export / import (2026-12-05)
+
+**Why:** saved lists live in one browser's storage. Moving them to another browser (or device)
+and keeping a backup (Safari may clear site storage) needs a way out and back in. Automatic sync
+through a GitHub Gist was considered and set aside for now (token handling, merge on every write).
+
+- **Export** (Saved lists footer) downloads `youtube-channel-player-lists-YYYY-MM-DD.json`:
+  `{ app: 'youtube-channel-player', version: 1, exportedAt, lists }`.
+- **Import** reads such a file and merges it; it never removes a list.
+  - A list missing here is added. The same list (same id, or the same source + selection + order
+    saved separately in two browsers) is merged: the copy with the later last activity wins;
+    if both are finished with the same selection, what was seen is combined.
+  - Anything malformed is skipped and counted; a file that isn't an export is refused.
+  - The footer says what happened (`2 added, 1 updated`) and the changed lists are highlighted.
