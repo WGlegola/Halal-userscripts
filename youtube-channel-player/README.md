@@ -12,7 +12,7 @@ through in that order, one video after another. It remembers where you got to.
 </p>
 
 **[⬇ Install](https://raw.githubusercontent.com/WGlegola/Halal-userscripts/main/youtube-channel-player/youtube-channel-player.user.js)** ·
-version 0.7.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
+version 0.8.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
 ([Tampermonkey](https://www.tampermonkey.net/), [Violentmonkey](https://violentmonkey.github.io/))
 
 ## Features

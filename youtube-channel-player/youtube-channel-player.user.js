@@ -218,7 +218,10 @@
   function recordProgress(lists, queue, now) {
     const id = queue.listId || listId(queue.channelId, queue.kinds, queue.order);
     const prev = lists[id] || {};
-    const lastId = queue.ids[queue.index];
+    // Catching up on new videos doesn't move a finished list: it stays at its end, so Continue
+    // afterwards doesn't replay seen videos (newest first and playlists get new ones mid-list).
+    const at = queue.catchUp ? queue.ids.length - 1 : queue.index;
+    const lastId = queue.ids[at];
     const source = queue.source || prev.source || 'channel';
     const entry = {
       ...prev,
@@ -227,16 +230,17 @@
       name: queue.name || queue.channelName || prev.name || prev.channelName || '',
       order: queue.order,
       lastId,
-      lastTitle: queue.titles?.[queue.index] || (prev.lastId === lastId ? prev.lastTitle : '') || '',
-      position: queue.index + 1,
+      lastTitle: queue.titles?.[at] || (prev.lastId === lastId ? prev.lastTitle : '') || '',
+      position: at + 1,
       total: queue.ids.length,
       createdAt: prev.createdAt || now,
       updatedAt: now,
     };
     if (source === 'channel') Object.assign(entry, { channelId: queue.channelId, kinds: [...queue.kinds] });
     else Object.assign(entry, { playlistId: queue.playlistId, owner: queue.owner || prev.owner || '' });
-    const seenIds = seenAfter(prev.seenIds, queue, lastId);
-    if (seenIds) entry.seenIds = seenIds;
+    const seenIds = seenAfter(prev.seenIds, queue, queue.ids[queue.index]);
+    // While it plays, its queue's own sync looks for new videos: the list's check can wait.
+    if (seenIds) Object.assign(entry, { seenIds, checkedAt: now });
     // Playing the list is looking at its new videos: the queue's own New tags take over.
     if (prev.newIds || prev.newMore) Object.assign(entry, { newIds: [], newMore: false });
     return { ...lists, [id]: entry };
@@ -296,6 +300,12 @@
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     return `Saved lists — ${plural(videos, 'new video')} in ${plural(lists, 'list')}`;
   }
+
+  // A running queue on a watch page syncs its own list; a paused one doesn't.
+  const activeListId = (queue, pathname) => (queue && !queue.paused && pathname === '/watch' ? queue.listId || null : null);
+
+  // Changes only when some list's new tag does (the Saved lists window redraws on that alone).
+  const newTagsKey = (lists) => Object.values(lists).map((l) => `${l.id}:${newLabel(l)}`).join('|');
 
   function newLabel(l) {
     const n = (l.newIds || []).length;
@@ -742,6 +752,8 @@
       badgeText,
       badgeTitle,
       newLabel,
+      activeListId,
+      newTagsKey,
       resumePlan,
       nextIndex,
       isSkippableStatus,
@@ -2073,10 +2085,19 @@
 
   // ── new videos on finished lists ──
 
+  let shownTags = '';
+
   function renderBadge() {
+    const lists = readLists();
+    const tags = newTagsKey(lists);
+    if (tags !== shownTags) {
+      shownTags = tags;
+      // Redraw the open window only for a changed tag: a redraw drops a Continue that's loading.
+      if (!editor) renderManager();
+    }
     const b = document.getElementById('ycp-lists-button');
     if (!b) return;
-    const summary = newSummary(readLists());
+    const summary = newSummary(lists);
     const badge = b.querySelector('.ycp-badge');
     badge.textContent = badgeText(summary);
     badge.hidden = !badge.textContent;
@@ -2094,7 +2115,7 @@
     const tried = new Set(); // storage may refuse the claim: never loop on one list
     try {
       for (;;) {
-        const playing = readQueue()?.listId;
+        const playing = activeListId(readQueue(), location.pathname);
         const l = sortLists(readLists()).find((x) => !tried.has(x.id) && x.id !== playing && dueForCheck(x, Date.now()));
         if (!l || document.hidden) break;
         tried.add(l.id);
@@ -2103,7 +2124,6 @@
         try {
           const result = await checkList(l);
           writeLists(applyCheck(readLists(), l.id, result, Date.now()));
-          if (!editor) renderManager();
         } catch (err) {
           log('check failed', l.id, err);
         }
@@ -2114,9 +2134,7 @@
   }
 
   window.addEventListener('storage', (e) => {
-    if (e.key !== LISTS_KEY) return;
-    renderBadge();
-    if (!editor) renderManager();
+    if (e.key === LISTS_KEY) renderBadge();
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) checkFinishedLists();

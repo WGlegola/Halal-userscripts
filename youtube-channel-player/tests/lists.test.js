@@ -216,3 +216,36 @@ test('nextIndex: plain queues step on, catch-up visits only unplayed new videos'
   // a sync during catch-up can put new ones above (newest first)
   assert.equal(core.nextIndex({ ids: ['n0', 'n1', 'a'], index: 1, newIds: ['n0'], catchUp: true }), 0);
 });
+
+test('recordProgress keeps a catch-up list finished at its end', () => {
+  const lists = { l1: { id: 'l1', seenIds: ['a', 'b'] } };
+  const queue = q({ ids: ['n1', 'n2', 'a', 'b'], titles: ['N1', 'N2', 'A', 'B'], index: 1, newIds: [], catchUp: true, order: 'newest' });
+  const l = core.recordProgress(lists, queue, 5).l1;
+  assert.equal(l.position, 4);
+  assert.equal(l.total, 4);
+  assert.equal(l.lastId, 'b');
+  assert.equal(l.lastTitle, 'B');
+  assert.deepEqual(l.seenIds, ['a', 'b', 'n2']);
+  assert.deepEqual(core.resumePlan(queue.ids, { ...l, seenIds: [...l.seenIds, 'n1'] }), { index: 3, newIds: [], catchUp: false });
+});
+
+test('recordProgress puts off the next check of a finished list being played', () => {
+  const lists = { l1: { id: 'l1', seenIds: ['a'], checkedAt: 1 } };
+  assert.equal(core.recordProgress(lists, q({ index: 1 }), 5000).l1.checkedAt, 5000);
+  assert.equal(core.recordProgress({}, q({ index: 1 }), 5000).l1.checkedAt, undefined);
+});
+
+test('activeListId: only a running queue on a watch page keeps its list out of checks', () => {
+  assert.equal(core.activeListId({ listId: 'l1', paused: false }, '/watch'), 'l1');
+  assert.equal(core.activeListId({ listId: 'l1', paused: true }, '/watch'), null);
+  assert.equal(core.activeListId({ listId: 'l1', paused: false }, '/@veritasium'), null);
+  assert.equal(core.activeListId(null, '/watch'), null);
+});
+
+test('newTagsKey changes only when a list\'s new tag does', () => {
+  const lists = { a: { id: 'a', newIds: ['1'], position: 3 }, b: { id: 'b' } };
+  const key = core.newTagsKey(lists);
+  assert.equal(core.newTagsKey({ ...lists, a: { ...lists.a, position: 4, checkedAt: 9 } }), key);
+  assert.notEqual(core.newTagsKey({ ...lists, a: { ...lists.a, newIds: ['1', '2'] } }), key);
+  assert.notEqual(core.newTagsKey({ ...lists, b: { id: 'b', newIds: ['x'] } }), key);
+});
