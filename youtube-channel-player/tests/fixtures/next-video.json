@@ -1,0 +1,14 @@
+{
+ "contents": {
+  "twoColumnWatchNextResults": {
+   "results": {
+    "results": {
+     "contents": [
+      { "videoPrimaryInfoRenderer": { "title": { "runs": [{ "text": "Scientists Said This Wave Was Impossible" }] }, "dateText": { "simpleText": "Nov 26, 2026" } } },
+      { "videoSecondaryInfoRenderer": { "owner": { "videoOwnerRenderer": { "title": { "runs": [{ "text": "Veritasium", "navigationEndpoint": { "commandMetadata": { "webCommandMetadata": { "url": "/@veritasium" } }, "browseEndpoint": { "browseId": "UCHnyfMqiRRG1u-2MsSQLbXA", "canonicalBaseUrl": "/@veritasium" } } }] } } } } }
+     ]
+    }
+   }
+  }
+ }
+}

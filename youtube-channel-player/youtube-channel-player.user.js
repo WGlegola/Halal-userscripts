@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Channel Player
 // @namespace    halal-userscripts
-// @version      0.5.0
+// @version      0.6.0
 // @description  Play a channel's videos, shorts and lives in order — newest or oldest first.
 // @match        https://www.youtube.com/*
 // @grant        none
@@ -202,8 +202,105 @@
     return { items, continuation };
   }
 
+  // ── saved lists ──
+
+  const KIND_LABEL = { videos: 'Videos', shorts: 'Shorts', lives: 'Lives' };
+
+  function listId(channelId, kinds, order) {
+    return `${channelId}:${[...kinds].sort().join('+')}:${order}`;
+  }
+
   function progressKey(channelId, kinds, order) {
-    return `ycp:progress:${channelId}:${[...kinds].sort().join('+')}:${order}`;
+    return `ycp:progress:${listId(channelId, kinds, order)}`;
+  }
+
+  // The saved list for the playing queue, updated to where it is now.
+  function recordProgress(lists, queue, now) {
+    const id = listId(queue.channelId, queue.kinds, queue.order);
+    const prev = lists[id] || {};
+    const lastId = queue.ids[queue.index];
+    return {
+      ...lists,
+      [id]: {
+        id,
+        channelId: queue.channelId,
+        channelName: queue.channelName || prev.channelName || '',
+        kinds: [...queue.kinds],
+        order: queue.order,
+        lastId,
+        lastTitle: queue.titles?.[queue.index] || (prev.lastId === lastId ? prev.lastTitle : '') || '',
+        position: queue.index + 1,
+        total: queue.ids.length,
+        createdAt: prev.createdAt || now,
+        updatedAt: now,
+      },
+    };
+  }
+
+  // Older versions kept only `ycp:progress:<list id>` = last video id. Lists already saved win.
+  function migrateProgress(lists, entries) {
+    const out = { ...lists };
+    const migrated = [];
+    for (const [key, value] of entries) {
+      const m = /^ycp:progress:(UC[^:]+):([a-z+]+):(oldest|newest)$/.exec(key);
+      if (!m) continue;
+      migrated.push(key);
+      const id = `${m[1]}:${m[2]}:${m[3]}`;
+      if (out[id]) continue;
+      out[id] = {
+        id, channelId: m[1], channelName: '', kinds: m[2].split('+'), order: m[3],
+        lastId: value, lastTitle: '', position: null, total: null, createdAt: 0, updatedAt: 0,
+      };
+    }
+    return { lists: out, migrated };
+  }
+
+  const sortLists = (lists) => Object.values(lists).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+  function removeList(lists, id) {
+    const { [id]: _removed, ...rest } = lists;
+    return rest;
+  }
+
+  function restartList(lists, id, now) {
+    return { ...lists, [id]: { ...lists[id], lastId: null, lastTitle: '', position: 1, updatedAt: now } };
+  }
+
+  const kindsLabel = (kinds) => KINDS.filter((k) => kinds.includes(k)).map((k) => KIND_LABEL[k]).join(' + ');
+
+  function relativeTime(then, now) {
+    if (!then) return '';
+    const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+    const minutes = (now - then) / 60000;
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${Math.floor(minutes)} min ago`;
+    const hours = minutes / 60;
+    if (hours < 24) return `${Math.floor(hours)} h ago`;
+    const days = hours / 24;
+    if (days < 7) return plural(Math.floor(days), 'day');
+    if (days < 30) return plural(Math.floor(days / 7), 'week');
+    if (days < 365) return plural(Math.floor(days / 30), 'month');
+    return plural(Math.floor(days / 365), 'year');
+  }
+
+  // First value stored under `key` anywhere in a response (depth-first).
+  function findKey(node, key) {
+    if (!node || typeof node !== 'object') return undefined;
+    if (key in node) return node[key];
+    for (const v of Object.values(node)) {
+      const found = findKey(v, key);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+
+  const runsText = (t) => t?.simpleText ?? (t?.runs || []).map((r) => r.text).join('');
+
+  function parseVideoInfo(json) {
+    return {
+      title: runsText(findKey(json, 'videoPrimaryInfoRenderer')?.title) || '',
+      channelName: runsText(findKey(json, 'videoOwnerRenderer')?.title) || '',
+    };
   }
 
   function resumeIndex(ids, lastId) {
@@ -349,6 +446,11 @@
     return { mode: 'incremental', items };
   }
 
+  // Title and channel name of one video (for saved lists carried over from older versions).
+  async function fetchVideoInfo(videoId) {
+    return parseVideoInfo(await innertube('next', { videoId }));
+  }
+
   const channelIdCache = new Map();
 
   async function resolveChannelId(ref) {
@@ -366,6 +468,7 @@
       innertube,
       fetchList,
       fetchSync,
+      fetchVideoInfo,
       loadQueue,
       resolveChannelId,
       parseChannelPath,
@@ -375,6 +478,15 @@
       metaFor,
       extractPlaylistPage,
       progressKey,
+      listId,
+      recordProgress,
+      migrateProgress,
+      sortLists,
+      removeList,
+      restartList,
+      kindsLabel,
+      relativeTime,
+      parseVideoInfo,
       resumeIndex,
       isSkippableStatus,
       shouldCountError,
@@ -397,7 +509,6 @@
   const QUEUE_KEY = 'ycp:queue';
   const DEFAULT_SETTINGS = { kinds: ['videos'], order: 'oldest' };
   const ORDER_LABEL = { oldest: 'Oldest first', newest: 'Newest first' };
-  const KIND_LABEL = { videos: 'Videos', shorts: 'Shorts', lives: 'Lives' };
   const log = (...args) => console.warn('[ycp]', ...args);
 
   // ── storage ──
@@ -432,6 +543,24 @@
   const saveSettings = (s) => writeJSON(localStorage, SETTINGS_KEY, s);
   const readQueue = () => readJSON(sessionStorage, QUEUE_KEY);
   const writeQueue = (q) => writeJSON(sessionStorage, QUEUE_KEY, q);
+
+  const LISTS_KEY = 'ycp:lists';
+  const readLists = () => readJSON(localStorage, LISTS_KEY) || {};
+  const writeLists = (lists) => writeJSON(localStorage, LISTS_KEY, lists);
+
+  function migrateOldProgress() {
+    let entries;
+    try {
+      entries = Object.keys(localStorage)
+        .filter((k) => k.startsWith('ycp:progress:'))
+        .map((k) => [k, localStorage.getItem(k)]);
+    } catch {
+      return;
+    }
+    if (!entries.length) return;
+    const { lists, migrated } = migrateProgress(readLists(), entries);
+    if (writeLists(lists)) migrated.forEach((k) => localStorage.removeItem(k));
+  }
 
   // ── navigation ──
 
@@ -469,6 +598,27 @@
     }, 3000);
   }
 
+  // Loads a channel's list and starts playing it: from the first item, or (resume) from the saved
+  // list's last video. Returns how many items it found (0: nothing to play).
+  async function startQueue({ channelId, channelName, kinds, order, resume, onProgress, stillWanted = () => true }) {
+    const items = await loadQueue(channelId, kinds, order, onProgress);
+    if (!items.length || !stillWanted()) return items.length;
+    const ids = items.map((it) => it.id);
+    const saved = readLists()[listId(channelId, kinds, order)];
+    const index = resume && saved ? resumeIndex(ids, saved.lastId) : 0;
+    const queue = {
+      channelId, channelName: channelName || saved?.channelName || '', kinds, order, ids, index, paused: false, syncedAt: Date.now(),
+    };
+    // Titles make the list readable but are optional: drop them if storage is too full.
+    const withTitles = { ...queue, ...metaFor(ids, items) };
+    if (!writeQueue(withTitles)) writeQueue(queue);
+    saveProgress(withTitles);
+    goToVideo(ids[index]);
+    return items.length;
+  }
+
+  const thumb = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+
   const pageHandlers = [];
   const onPage = (fn) => pageHandlers.push(fn);
 
@@ -503,11 +653,11 @@
   // YouTube no longer exposes usable --yt-spec-* colors, so the panels carry their own palette and
   // follow YouTube's theme through the `dark` attribute it sets on <html>.
   const STYLE = `
-    #ycp-panel, #ycp-mini { --ycp-text: #0f0f0f; --ycp-text-2: #606060; --ycp-bg: #fff; --ycp-chip: rgba(0, 0, 0, .05);
+    #ycp-panel, #ycp-mini, #ycp-manager, #ycp-lists-button { --ycp-text: #0f0f0f; --ycp-text-2: #606060; --ycp-bg: #fff; --ycp-chip: rgba(0, 0, 0, .05);
       --ycp-hover: rgba(0, 0, 0, .1); --ycp-on-bg: #0f0f0f; --ycp-on-text: #fff; --ycp-shadow: rgba(0, 0, 0, .25);
       --ycp-short: #c00030; --ycp-short-bg: rgba(255, 0, 51, .1); --ycp-live: #fff; --ycp-live-bg: #cc0000;
       --ycp-new: #065fd4; --ycp-new-bg: rgba(6, 95, 212, .1); }
-    html[dark] #ycp-panel, html[dark] #ycp-mini { --ycp-text: #f1f1f1; --ycp-text-2: #aaa; --ycp-bg: #212121;
+    html[dark] #ycp-panel, html[dark] #ycp-mini, html[dark] #ycp-manager, html[dark] #ycp-lists-button { --ycp-text: #f1f1f1; --ycp-text-2: #aaa; --ycp-bg: #212121;
       --ycp-chip: rgba(255, 255, 255, .1); --ycp-hover: rgba(255, 255, 255, .2); --ycp-on-bg: #f1f1f1;
       --ycp-on-text: #0f0f0f; --ycp-shadow: rgba(0, 0, 0, .6); --ycp-short: #ff6b86; --ycp-short-bg: rgba(255, 78, 106, .16);
       --ycp-new: #3ea6ff; --ycp-new-bg: rgba(62, 166, 255, .16); }
@@ -517,11 +667,11 @@
       padding: 10px 12px; border-radius: 12px; background: var(--ycp-bg); box-shadow: 0 4px 16px var(--ycp-shadow); }
     #ycp-panel .ycp-label { margin-right: 4px; }
     #ycp-panel .ycp-gap { width: 8px; }
-    #ycp-panel button, #ycp-mini button { font: inherit; border: 0; border-radius: 8px; padding: 6px 12px;
+    #ycp-panel button, #ycp-mini button, #ycp-manager button { font: inherit; border: 0; border-radius: 8px; padding: 6px 12px;
       cursor: pointer; color: inherit; background: var(--ycp-chip); }
-    #ycp-panel button:hover, #ycp-mini button:hover { background: var(--ycp-hover); }
+    #ycp-panel button:hover, #ycp-mini button:hover, #ycp-manager button:hover { background: var(--ycp-hover); }
     #ycp-panel button[aria-pressed="true"], #ycp-panel button.ycp-primary { background: var(--ycp-on-bg); color: var(--ycp-on-text); }
-    #ycp-panel button:disabled, #ycp-mini button:disabled { opacity: .45; cursor: default; }
+    #ycp-panel button:disabled, #ycp-mini button:disabled, #ycp-manager button:disabled { opacity: .45; cursor: default; }
     #ycp-panel button[hidden] { display: none; }
     #ycp-panel .ycp-status { font-weight: 400; color: var(--ycp-text-2); }
     #ycp-mini { position: fixed; left: 16px; bottom: 16px; z-index: 2100; display: flex; flex-direction: column;
@@ -552,6 +702,41 @@
       color: var(--ycp-text-2); background: var(--ycp-chip); }
     #ycp-list .ycp-kind-short { color: var(--ycp-short); background: var(--ycp-short-bg); }
     #ycp-list .ycp-kind-live { color: var(--ycp-live); background: var(--ycp-live-bg); }
+    #ycp-mini button svg { width: 16px; height: 16px; fill: currentColor; vertical-align: -3px; }
+    #ycp-lists-button { width: 40px; height: 40px; margin-right: 8px; border: 0; border-radius: 50%; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ycp-text);
+      background: transparent; }
+    #ycp-lists-button:hover { background: var(--ycp-hover); }
+    #ycp-lists-button svg { width: 24px; height: 24px; fill: currentColor; }
+    #ycp-manager { position: fixed; inset: 0; z-index: 2300; display: flex; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, .5); font: 400 14px/20px Roboto, Arial, sans-serif; color: var(--ycp-text); }
+    #ycp-manager .ycp-dialog { width: min(680px, 92vw); max-height: 82vh; display: flex; flex-direction: column;
+      border-radius: 12px; background: var(--ycp-bg); box-shadow: 0 8px 32px var(--ycp-shadow); }
+    #ycp-manager header { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 8px 20px; }
+    #ycp-manager h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 500; }
+    #ycp-manager .ycp-close { background: transparent; border-radius: 50%; width: 36px; height: 36px; padding: 0; }
+    #ycp-manager .ycp-lists { overflow-y: auto; overscroll-behavior: contain; padding: 0 12px; }
+    #ycp-manager .ycp-saved { padding: 12px 8px; border-top: 1px solid var(--ycp-chip); }
+    #ycp-manager .ycp-saved:first-child { border-top: 0; }
+    #ycp-manager .ycp-saved-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+    #ycp-manager .ycp-saved-channel { font-size: 16px; font-weight: 500; color: inherit; text-decoration: none; }
+    #ycp-manager .ycp-saved-channel:hover { text-decoration: underline; }
+    #ycp-manager .ycp-saved-sel, #ycp-manager .ycp-saved-when, #ycp-manager .ycp-saved-pos,
+    #ycp-manager .ycp-saved-status, #ycp-manager .ycp-empty { color: var(--ycp-text-2); font-size: 13px; }
+    #ycp-manager .ycp-saved-when { margin-left: auto; }
+    #ycp-manager .ycp-saved-body { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: center; margin: 8px 0; }
+    #ycp-manager .ycp-saved-body img, #ycp-manager .ycp-saved-noimg { width: 120px; height: 68px; border-radius: 8px;
+      object-fit: cover; background: var(--ycp-hover); }
+    #ycp-manager .ycp-saved-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    #ycp-manager .ycp-bar { height: 4px; margin: 8px 0 4px; border-radius: 2px; overflow: hidden; background: var(--ycp-hover); }
+    #ycp-manager .ycp-bar > div { height: 100%; background: #f00; }
+    #ycp-manager .ycp-saved-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    #ycp-manager .ycp-saved-status { margin-right: auto; }
+    #ycp-manager button.ycp-primary { background: var(--ycp-on-bg); color: var(--ycp-on-text); }
+    #ycp-manager .ycp-removed { display: flex; align-items: center; justify-content: space-between; color: var(--ycp-text-2); }
+    #ycp-manager .ycp-empty { padding: 24px 8px; margin: 0; }
+    #ycp-manager footer { display: flex; justify-content: flex-end; padding: 12px 20px 16px; }
+    #ycp-manager footer:empty { padding: 8px; }
     #ycp-list .ycp-kind-new { color: var(--ycp-new); background: var(--ycp-new-bg); }
   `;
 
@@ -577,6 +762,7 @@
     const playButton = el('button', { type: 'button', className: 'ycp-primary ycp-play', text: '▶ Play', onclick: () => start(false) });
     const resumeButton = el('button', { type: 'button', className: 'ycp-resume', text: 'Resume', onclick: () => start(true) });
     const status = el('span', { className: 'ycp-status', role: 'status' });
+    const savedListsButton = el('button', { type: 'button', className: 'ycp-saved-open', text: 'Saved lists', onclick: openManager });
 
     const panel = el('div', { id: 'ycp-panel' }, [
       el('span', { className: 'ycp-label', text: 'Play channel:' }),
@@ -585,12 +771,11 @@
       orderButton,
       playButton,
       resumeButton,
+      savedListsButton,
       status,
     ]);
 
-    function savedProgress() {
-      return channelId ? localStorage.getItem(progressKey(channelId, settings.kinds, settings.order)) : null;
-    }
+    const savedList = () => (channelId ? readLists()[listId(channelId, settings.kinds, settings.order)] : null);
 
     function render() {
       for (const b of kindButtons) b.setAttribute('aria-pressed', String(settings.kinds.includes(b.dataset.kind)));
@@ -599,7 +784,7 @@
       for (const b of [...kindButtons, orderButton]) b.disabled = busy;
       playButton.disabled = busy || none;
       resumeButton.disabled = busy || none;
-      resumeButton.hidden = !savedProgress();
+      resumeButton.hidden = !savedList();
     }
 
     function update(next) {
@@ -626,20 +811,13 @@
       render();
       try {
         channelId = await resolveChannelId(ref);
-        const items = await loadQueue(channelId, kinds, order, (n) => (status.textContent = `Loading… ${n}`));
+        const found = await startQueue({
+          channelId, channelName, kinds, order, resume,
+          onProgress: (n) => (status.textContent = `Loading… ${n}`),
+          stillWanted: () => panel.isConnected,
+        });
         if (!panel.isConnected) return;
-        if (!items.length) {
-          status.textContent = 'Nothing to play';
-          return;
-        }
-        const ids = items.map((it) => it.id);
-        const index = resume ? resumeIndex(ids, savedProgress()) : 0;
-        const queue = { channelId, channelName, kinds, order, ids, index, paused: false, syncedAt: Date.now() };
-        // Titles make the list readable but are optional: drop them if storage is too full.
-        const withTitles = { ...queue, ...metaFor(ids, items) };
-        if (!writeQueue(withTitles)) writeQueue(queue);
-        status.textContent = '';
-        goToVideo(ids[index]);
+        status.textContent = found ? '' : 'Nothing to play';
       } catch (err) {
         log(err);
         status.textContent = err.userMessage || "Couldn't load the list. Try again.";
@@ -718,11 +896,7 @@
   let mini = null;
 
   function saveProgress(q) {
-    try {
-      localStorage.setItem(progressKey(q.channelId, q.kinds, q.order), q.ids[q.index]);
-    } catch (err) {
-      log('progress save failed', err);
-    }
+    writeLists(recordProgress(readLists(), q, Date.now()));
   }
 
   function isTracking(q) {
@@ -938,7 +1112,7 @@
       const row = el('button', { type: 'button', className: 'ycp-row', title, onclick: () => userMove(i) }, [
         el('span', { className: 'ycp-num', text: String(i + 1) }),
         // loading must be set before src, or the image starts loading at once.
-        el('img', { loading: 'lazy', alt: '', width: '96', height: '54', src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` }),
+        el('img', { loading: 'lazy', alt: '', width: '96', height: '54', src: thumb(id) }),
         el('span', { className: 'ycp-title', text: title }),
         el('span', { className: 'ycp-meta' }, [
           ...(q.newIds?.includes(id) ? [el('span', { className: 'ycp-kind ycp-kind-new', text: 'New' })] : []),
@@ -1036,6 +1210,8 @@
     const listButton = button('☰', open ? 'Hide list' : 'Show list', () => setListOpen(!open));
     listButton.setAttribute('aria-expanded', String(open));
     const syncButton = button(syncing ? '⟳…' : '⟳', 'Sync with new uploads', () => syncNow('button'), syncing);
+    const savedButton = button('', 'Saved lists', openManager);
+    savedButton.append(listsIcon());
     if (finished) {
       controls.replaceChildren(el('span', { className: 'ycp-info', text: 'Queue finished' }));
     } else if (q.paused) {
@@ -1044,6 +1220,7 @@
         button(`Back to #${q.index + 1}`, `Back to #${q.index + 1}`, () => userMove(q.index)),
         syncButton,
         listButton,
+        savedButton,
         stop,
       );
     } else {
@@ -1056,6 +1233,7 @@
         button('▶', 'Next', () => userMove(q.index + 1)),
         syncButton,
         listButton,
+        savedButton,
         stop,
       );
       if (stalled) {
@@ -1117,10 +1295,227 @@
   setInterval(autoSync, 60 * 1000);
   document.addEventListener('visibilitychange', autoSync);
 
+  // ── saved lists window ──
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const UNDO_MS = 6000;
+  let managerEl = null;
+  let undo = null;
+  const lookedUp = new Set();
+
+  function listsIcon() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', 'M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm13-1v8l6-4z');
+    svg.append(path);
+    return svg;
+  }
+
+  function openManager() {
+    if (managerEl) return;
+    const close = el('button', { type: 'button', className: 'ycp-close', title: 'Close', 'aria-label': 'Close', text: '✕', onclick: closeManager });
+    managerEl = el('div', { id: 'ycp-manager' }, [
+      el('div', { className: 'ycp-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ycp-manager-title' }, [
+        el('header', {}, [el('h2', { id: 'ycp-manager-title', text: 'Saved lists' }), close]),
+        el('div', { className: 'ycp-lists' }),
+        el('footer'),
+      ]),
+    ]);
+    managerEl.addEventListener('click', (e) => {
+      if (e.target === managerEl) closeManager();
+    });
+    document.body.append(managerEl);
+    renderManager();
+    close.focus();
+    fillMissingInfo();
+  }
+
+  function closeManager() {
+    finishUndo();
+    managerEl?.remove();
+    managerEl = null;
+  }
+
+  function finishUndo() {
+    if (!undo) return;
+    clearTimeout(undo.timer);
+    undo = null;
+  }
+
+  function renderManager() {
+    if (!managerEl) return;
+    const lists = sortLists(readLists());
+    const now = Date.now();
+    const rows = lists.map((l) => savedRow(l, now));
+    if (undo) rows.unshift(removedRow());
+    managerEl.querySelector('.ycp-lists').replaceChildren(
+      ...(rows.length ? rows : [el('p', { className: 'ycp-empty', text: 'No saved lists yet. Press ▶ Play on a channel to start one.' })]),
+    );
+    managerEl.querySelector('h2').textContent = lists.length ? `Saved lists (${lists.length})` : 'Saved lists';
+    managerEl.querySelector('footer').replaceChildren(
+      ...(lists.length > 1 ? [el('button', { type: 'button', text: 'Remove all', onclick: removeAll })] : []),
+    );
+  }
+
+  function savedRow(l, now) {
+    const status = el('span', { className: 'ycp-saved-status', role: 'status' });
+    const cont = el('button', { type: 'button', className: 'ycp-primary', text: '▶ Continue' });
+    cont.addEventListener('click', () => continueList(l, cont, status));
+    const fill = el('div');
+    fill.style.width = `${l.total ? Math.round(((l.position || 0) / l.total) * 100) : 0}%`;
+    return el('div', { className: 'ycp-saved' }, [
+      el('div', { className: 'ycp-saved-head' }, [
+        el('a', { className: 'ycp-saved-channel', href: `/channel/${l.channelId}`, text: l.channelName || l.channelId, onclick: closeManager }),
+        el('span', { className: 'ycp-saved-sel', text: `${kindsLabel(l.kinds)} · ${ORDER_LABEL[l.order]}` }),
+        el('span', { className: 'ycp-saved-when', text: relativeTime(l.updatedAt, now) }),
+      ]),
+      el('div', { className: 'ycp-saved-body' }, [
+        l.lastId
+          ? el('img', { loading: 'lazy', alt: '', width: '120', height: '68', src: thumb(l.lastId) })
+          : el('div', { className: 'ycp-saved-noimg' }),
+        el('div', {}, [
+          el('div', { className: 'ycp-saved-title', text: l.lastId ? l.lastTitle || '…' : 'Starts from the beginning' }),
+          el('div', { className: 'ycp-bar' }, [fill]),
+          el('div', { className: 'ycp-saved-pos', text: l.total ? `${l.position} / ${l.total}` : '' }),
+        ]),
+      ]),
+      el('div', { className: 'ycp-saved-actions' }, [
+        status,
+        cont,
+        el('button', {
+          type: 'button',
+          text: '↺ Start over',
+          onclick: () => {
+            writeLists(restartList(readLists(), l.id, Date.now()));
+            renderManager();
+          },
+        }),
+        el('button', { type: 'button', text: '🗑 Remove', onclick: () => removeOne(l) }),
+      ]),
+    ]);
+  }
+
+  async function continueList(l, button, status) {
+    button.disabled = true;
+    status.textContent = 'Loading…';
+    try {
+      const found = await startQueue({
+        channelId: l.channelId, channelName: l.channelName, kinds: l.kinds, order: l.order, resume: true,
+        onProgress: (n) => (status.textContent = `Loading… ${n}`),
+        stillWanted: () => !!managerEl,
+      });
+      if (found) closeManager();
+      else status.textContent = 'Nothing to play';
+    } catch (err) {
+      log(err);
+      status.textContent = err.userMessage || "Couldn't load. Try again.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function removeOne(l) {
+    finishUndo();
+    const lists = readLists();
+    writeLists(removeList(lists, l.id));
+    undo = {
+      entry: lists[l.id],
+      timer: setTimeout(() => {
+        undo = null;
+        renderManager();
+      }, UNDO_MS),
+    };
+    renderManager();
+  }
+
+  function removedRow() {
+    const { entry } = undo;
+    return el('div', { className: 'ycp-saved ycp-removed' }, [
+      el('span', { text: `Removed ${entry.channelName || 'list'} · ${kindsLabel(entry.kinds)} · ${ORDER_LABEL[entry.order]}` }),
+      el('button', {
+        type: 'button',
+        text: 'Undo',
+        onclick: () => {
+          finishUndo();
+          writeLists({ ...readLists(), [entry.id]: entry });
+          renderManager();
+        },
+      }),
+    ]);
+  }
+
+  function removeAll() {
+    const count = Object.keys(readLists()).length;
+    if (!window.confirm(`Remove all ${count} saved lists? This can't be undone.`)) return;
+    finishUndo();
+    writeLists({});
+    renderManager();
+  }
+
+  // Lists carried over from older versions know only the last video: look up its title and channel.
+  async function fillMissingInfo() {
+    for (const l of sortLists(readLists())) {
+      if (!l.lastId || (l.channelName && l.lastTitle) || lookedUp.has(l.id)) continue;
+      lookedUp.add(l.id);
+      try {
+        const info = await fetchVideoInfo(l.lastId);
+        const lists = readLists();
+        if (!lists[l.id]) continue;
+        lists[l.id] = {
+          ...lists[l.id],
+          channelName: lists[l.id].channelName || info.channelName,
+          lastTitle: lists[l.id].lastTitle || info.title,
+        };
+        writeLists(lists);
+        renderManager();
+      } catch (err) {
+        log(err);
+      }
+    }
+  }
+
+  function onManagerKey(e) {
+    if (e.key !== 'Escape' || !managerEl) return;
+    e.stopImmediatePropagation();
+    closeManager();
+  }
+
+  // An icon in YouTube's top bar, next to its own buttons, on every page. YouTube redraws those
+  // buttons now and then (dropping ours), so the bar is watched and the icon put back.
+  let mastheadObserver = null;
+
+  function ensureMastheadButton() {
+    const end = document.querySelector('ytd-masthead #end');
+    const host = end?.querySelector('#buttons');
+    if (!host) return false;
+    if (!host.querySelector('#ycp-lists-button')) {
+      const b = el('button', { type: 'button', id: 'ycp-lists-button', title: 'Saved lists', 'aria-label': 'Saved lists', onclick: openManager });
+      b.append(listsIcon());
+      host.prepend(b);
+    }
+    if (!mastheadObserver) {
+      mastheadObserver = new MutationObserver(() => {
+        if (!document.getElementById('ycp-lists-button')) ensureMastheadButton();
+      });
+      mastheadObserver.observe(end, { childList: true, subtree: true });
+    }
+    return true;
+  }
+
+  onPage(ensureMastheadButton);
+  document.addEventListener('keydown', onManagerKey, true);
+
   // ── start ──
 
   function boot() {
+    migrateOldProgress();
     injectStyles();
+    let tries = 0;
+    const mastheadTimer = setInterval(() => {
+      if (ensureMastheadButton() || ++tries > 30) clearInterval(mastheadTimer);
+    }, 500);
     document.addEventListener('yt-navigate-finish', runPageHandlers);
     runPageHandlers();
   }

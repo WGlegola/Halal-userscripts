@@ -214,3 +214,83 @@ test('rebaseQueue stays at the same position when the current video was deleted'
   const { queue } = core.rebaseQueue(mk(['a', 'b', 'c'], 1, 'oldest'), fresh(['a', 'c', 'd']));
   assert.equal(queue.ids[queue.index], 'c');
 });
+
+test('listId identifies a channel + selection regardless of kind order', () => {
+  assert.equal(core.listId('UC1', ['videos', 'lives'], 'oldest'), 'UC1:lives+videos:oldest');
+});
+
+const playing = { channelId: 'UC1', channelName: 'Chan', kinds: ['videos'], order: 'oldest', ids: ['a', 'b', 'c'], titles: ['A', 'B', 'C'], index: 1 };
+
+test('recordProgress creates a saved list from the playing queue', () => {
+  const lists = core.recordProgress({}, playing, 1000);
+  assert.deepEqual(lists['UC1:videos:oldest'], {
+    id: 'UC1:videos:oldest', channelId: 'UC1', channelName: 'Chan', kinds: ['videos'], order: 'oldest',
+    lastId: 'b', lastTitle: 'B', position: 2, total: 3, createdAt: 1000, updatedAt: 1000,
+  });
+});
+
+test('recordProgress keeps the creation time and other lists', () => {
+  const first = core.recordProgress({ other: { id: 'other' } }, playing, 1000);
+  const later = core.recordProgress(first, { ...playing, index: 2 }, 5000);
+  assert.equal(later['UC1:videos:oldest'].createdAt, 1000);
+  assert.equal(later['UC1:videos:oldest'].updatedAt, 5000);
+  assert.equal(later['UC1:videos:oldest'].lastId, 'c');
+  assert.deepEqual(later.other, { id: 'other' });
+});
+
+test('migrateProgress turns old progress keys into saved lists without overwriting', () => {
+  const { lists, migrated } = core.migrateProgress({ 'UC2:videos:newest': { id: 'UC2:videos:newest', lastId: 'keep' } }, [
+    ['ycp:progress:UC1:lives+videos:oldest', 'v1'],
+    ['ycp:progress:UC2:videos:newest', 'v2'],
+    ['ycp:settings', '{}'],
+  ]);
+  assert.deepEqual(migrated, ['ycp:progress:UC1:lives+videos:oldest', 'ycp:progress:UC2:videos:newest']);
+  assert.deepEqual(lists['UC1:lives+videos:oldest'], {
+    id: 'UC1:lives+videos:oldest', channelId: 'UC1', channelName: '', kinds: ['lives', 'videos'], order: 'oldest',
+    lastId: 'v1', lastTitle: '', position: null, total: null, createdAt: 0, updatedAt: 0,
+  });
+  assert.equal(lists['UC2:videos:newest'].lastId, 'keep');
+});
+
+test('sortLists puts the most recently watched first', () => {
+  const sorted = core.sortLists({ a: { id: 'a', updatedAt: 1 }, b: { id: 'b', updatedAt: 3 }, c: { id: 'c', updatedAt: 2 } });
+  assert.deepEqual(sorted.map((l) => l.id), ['b', 'c', 'a']);
+});
+
+test('restartList moves a saved list back to its first item', () => {
+  const lists = core.restartList(core.recordProgress({}, playing, 1000), 'UC1:videos:oldest', 2000);
+  assert.equal(lists['UC1:videos:oldest'].lastId, null);
+  assert.equal(lists['UC1:videos:oldest'].position, 1);
+  assert.equal(lists['UC1:videos:oldest'].updatedAt, 2000);
+});
+
+test('kindsLabel names a selection', () => {
+  assert.equal(core.kindsLabel(['lives', 'videos']), 'Videos + Lives');
+  assert.equal(core.kindsLabel(['shorts']), 'Shorts');
+});
+
+test('relativeTime says how long ago, roughly', () => {
+  const now = Date.UTC(2026, 11, 5);
+  const ago = (ms) => core.relativeTime(now - ms, now);
+  assert.equal(ago(20 * 1000), 'just now');
+  assert.equal(ago(5 * 60 * 1000), '5 min ago');
+  assert.equal(ago(2 * 3600 * 1000), '2 h ago');
+  assert.equal(ago(3 * 86400 * 1000), '3 days ago');
+  assert.equal(ago(1 * 86400 * 1000), '1 day ago');
+  assert.equal(ago(21 * 86400 * 1000), '3 weeks ago');
+  assert.equal(ago(70 * 86400 * 1000), '2 months ago');
+  assert.equal(ago(800 * 86400 * 1000), '2 years ago');
+  assert.equal(core.relativeTime(0, now), '');
+});
+
+test('parseVideoInfo reads title and channel name from a video details response', () => {
+  assert.deepEqual(core.parseVideoInfo(require('./fixtures/next-video.json')), {
+    title: 'Scientists Said This Wave Was Impossible',
+    channelName: 'Veritasium',
+  });
+  assert.deepEqual(core.parseVideoInfo({}), { title: '', channelName: '' });
+});
+
+test('removeList drops one saved list and keeps the rest', () => {
+  assert.deepEqual(core.removeList({ a: { id: 'a' }, b: { id: 'b' } }, 'a'), { b: { id: 'b' } });
+});

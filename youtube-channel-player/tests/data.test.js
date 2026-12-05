@@ -189,3 +189,10 @@ test('fetchSync reloads the full list when the first page does not reach the que
   assert.equal(result.mode, 'full');
   assert.deepEqual(ids(result.items), ['e', 'd', 'c', 'b', 'a']);
 });
+
+test('fetchVideoInfo asks the next endpoint for one video', async () => {
+  const calls = fakeFetch(() => require('./fixtures/next-video.json'));
+  assert.deepEqual(await ycp.fetchVideoInfo('WbM7GP7QoEM'), { title: 'Scientists Said This Wave Was Impossible', channelName: 'Veritasium' });
+  assert.match(calls[0].url, /\/next\?/);
+  assert.equal(calls[0].body.videoId, 'WbM7GP7QoEM');
+});

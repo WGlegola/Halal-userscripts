@@ -12,7 +12,7 @@ in that order, one video after another.
 </p>
 
 **[⬇ Install](https://raw.githubusercontent.com/WGlegola/Halal-userscripts/main/youtube-channel-player/youtube-channel-player.user.js)** ·
-version 0.5.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
+version 0.6.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
 ([Tampermonkey](https://www.tampermonkey.net/), [Violentmonkey](https://violentmonkey.github.io/))
 
 ## Features
@@ -23,7 +23,8 @@ version 0.5.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), C
   pull you off the queue.
 - **Queue list** — every item with thumbnail, title, length and a **Video** / **Short** / **Live**
   tag; click any row to jump there.
-- **Resume** — remembers where you got to on each channel, per selection.
+- **Saved lists** — every channel + selection you play is kept with its position; continue,
+  restart or remove them from one window, reachable from YouTube's top bar.
 - **Stays in sync** — picks up new uploads by itself (or on **⟳**) while you watch.
 - **Light and dark** — follows YouTube's theme.
 - **Out of the way in fullscreen** — shows and hides together with YouTube's player controls.
@@ -87,7 +88,29 @@ new). **⟳** checks right away and says `+3 new` or `Up to date`. New items are
 the list — at the end for oldest first, at the top for newest first (the playing video stays put).
 A check reads only the 100 newest uploads; after a longer break it reloads the whole list.
 
-### 5. Wandering off
+### 5. Saved lists
+
+<img src="screenshots/topbar-button.png" width="234" alt="The Saved lists icon in YouTube's top bar">
+
+Every channel + selection you play becomes a **saved list** that remembers where you got to. The
+icon in YouTube's top bar (on every page), **Saved lists** on the channel bar, or the same icon on
+the queue bar opens them all, most recently watched first:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="screenshots/saved-lists-dark.png">
+    <img src="screenshots/saved-lists-light.png" width="680" alt="The Saved lists window: each list with channel, selection, last video, progress and Continue / Start over / Remove">
+  </picture>
+</p>
+
+- **▶ Continue** — from any page: reloads that channel's list (new uploads included) and jumps to
+  the saved video.
+- **↺ Start over** — back to the first item.
+- **🗑 Remove** — gone, with a few seconds to **Undo**. **Remove all** asks first.
+
+The channel bar's **Resume** continues the saved list for the selection you have picked there.
+
+### 6. Wandering off
 
 <img src="screenshots/queue-paused.png" width="274" alt="Queue paused, with a Back to #10 button">
 
@@ -123,7 +146,7 @@ video ends (ads excluded) the next one opens. Stored in the browser:
 | Key | Where | What |
 |---|---|---|
 | `ycp:settings` | localStorage | the types and order you picked |
-| `ycp:progress:<channel>:<types>:<order>` | localStorage | last video reached, for **Resume** |
+| `ycp:lists` | localStorage | saved lists: channel, selection, last video, position, when |
 | `ycp:queue` | sessionStorage | the running queue (this tab only) |
 | `ycp:list-open` | sessionStorage | whether the list is open |
 

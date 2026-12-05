@@ -111,3 +111,16 @@ moving the controls into YouTube's player bar.
 - **Placement:** oldest first appends new items at the end; newest first puts them at the top, by
   date, and shifts the current position so the playing video stays current (user's choice).
 - New items carry a **New** tag in the list until played. Resume already reloads the full list.
+
+## Addendum — saved lists manager (2026-12-05)
+
+- A **saved list** = one channel + selection (types, order), created on Play/Resume and updated as
+  you watch: channel name, last video (id, title), position / total, created and last-watched
+  times. Stored together in `localStorage` `ycp:lists`; replaces the bare `ycp:progress:*` keys,
+  which are migrated once (title and channel name looked up from the last video).
+- **Saved lists window**, opened from an icon in YouTube's top bar (every page, user's choice),
+  a "Saved lists" button on the channel bar and ≡ on the queue panel. Rows sorted by last watched:
+  channel, selection, when, last video thumbnail + title, progress bar.
+- Per list: **Continue** (works from any page: reloads that channel's list and jumps to the saved
+  video), **Start over** (position back to the first item), **Remove** (with a few seconds of
+  Undo). **Remove all** asks to confirm.
