@@ -12,7 +12,7 @@ in that order, one video after another.
 </p>
 
 **[⬇ Install](https://raw.githubusercontent.com/WGlegola/Halal-userscripts/main/youtube-channel-player/youtube-channel-player.user.js)** ·
-version 0.3.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
+version 0.4.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
 ([Tampermonkey](https://www.tampermonkey.net/), [Violentmonkey](https://violentmonkey.github.io/))
 
 ## Features
@@ -25,6 +25,7 @@ version 0.3.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), C
   tag; click any row to jump there.
 - **Resume** — remembers where you got to on each channel, per selection.
 - **Light and dark** — follows YouTube's theme.
+- **Out of the way in fullscreen** — shows and hides together with YouTube's player controls.
 - **Big channels** — thousands of uploads load in seconds, with a live count.
 - **Private by design** — talks only to YouTube, without your cookies; nothing is sent anywhere else.
 
@@ -66,6 +67,10 @@ selected type says **Nothing to play**.
 A small bar sits at the bottom left of the video page:
 **channel · order · position** (`10 / 6212`), then **◀** previous, **▶** next, **☰** list and
 **■** stop.
+
+**In fullscreen** it behaves like YouTube's own controls: it appears just above the progress bar
+when you move the mouse and fades out with them, so nothing covers the video while you watch.
+It stays put while the pointer is on it, and an open list closes when it fades.
 
 ### 3. The queue list
 

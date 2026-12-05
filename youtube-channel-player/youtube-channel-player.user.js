@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Channel Player
 // @namespace    halal-userscripts
-// @version      0.3.0
+// @version      0.4.0
 // @description  Play a channel's videos, shorts and lives in order — newest or oldest first.
 // @match        https://www.youtube.com/*
 // @grant        none
@@ -181,6 +181,22 @@
     return { action: 'pause' };
   }
 
+  // In fullscreen the panel behaves like YouTube's own controls: gone while they are hidden,
+  // unless the pointer is on the panel (YouTube can't see the mouse there and would hide it).
+  function miniHidden({ fullscreen, controlsHidden, hovered }) {
+    return fullscreen && controlsHidden && !hovered;
+  }
+
+  const FULLSCREEN_GAP = 8;
+
+  // Fixed-position offsets that sit the panel just above the player's control bar, or null when the
+  // bar isn't laid out where a fullscreen bar would be (hidden, e.g. behind an error screen).
+  function fullscreenPlacement(controlsRect, viewportHeight) {
+    const { left, top, width, height } = controlsRect;
+    if (!(width > 0 && height > 0) || top > viewportHeight || top < viewportHeight / 2) return null;
+    return { left, bottom: viewportHeight - top + FULLSCREEN_GAP };
+  }
+
   // Once the queue has landed (or been sent back), a later unrelated video is the user's choice.
   function nextEndedAt(decision, endedAt) {
     return decision.action === 'track' || decision.action === 'redirect' ? 0 : endedAt;
@@ -287,6 +303,8 @@
       shouldCountError,
       decideOnWatch,
       nextEndedAt,
+      miniHidden,
+      fullscreenPlacement,
     };
     return;
   }
@@ -427,6 +445,8 @@
     #ycp-mini { position: fixed; left: 16px; bottom: 16px; z-index: 2100; display: flex; flex-direction: column;
       gap: 8px; padding: 8px 10px; border-radius: 12px; font: 500 13px/18px Roboto, Arial, sans-serif;
       color: var(--ycp-text); background: var(--ycp-bg); box-shadow: 0 4px 16px var(--ycp-shadow); }
+    #ycp-mini { transition: opacity .25s cubic-bezier(.4, 0, .2, 1); }
+    #ycp-mini.ycp-hidden { opacity: 0; pointer-events: none; }
     #ycp-mini .ycp-info { margin-right: 4px; }
     #ycp-mini button { padding: 4px 10px; }
     #ycp-mini .ycp-note { font-weight: 400; color: var(--ycp-text-2); }
@@ -834,12 +854,15 @@
     if (location.pathname !== '/watch' || (!q && !finished)) {
       mini?.remove();
       mini = null;
+      miniHovered = false;
       return;
     }
     if (!mini) {
       mini = el('div', { id: 'ycp-mini', role: 'region', 'aria-label': 'Channel queue' }, [
         el('div', { className: 'ycp-controls' }),
       ]);
+      mini.addEventListener('mouseenter', () => setMiniHovered(true));
+      mini.addEventListener('mouseleave', () => setMiniHovered(false));
       document.body.append(mini);
     }
     const controls = mini.querySelector('.ycp-controls');
@@ -877,7 +900,50 @@
       }
     }
     renderList(q);
+    updateMiniVisibility();
   }
+
+  // ── fullscreen ──
+
+  let miniHovered = false;
+  let observedPlayer = null;
+  const playerObserver = new MutationObserver(() => updateMiniVisibility());
+
+  const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+
+  function setMiniHovered(value) {
+    miniHovered = value;
+    updateMiniVisibility();
+  }
+
+  function updateMiniVisibility() {
+    if (!mini) return;
+    const player = document.getElementById('movie_player');
+    if (player && player !== observedPlayer) {
+      playerObserver.disconnect();
+      playerObserver.observe(player, { attributes: true, attributeFilter: ['class'] });
+      observedPlayer = player;
+    }
+    const fullscreen = isFullscreen();
+    const controls = player?.querySelector('.ytp-chrome-bottom');
+    const placement = fullscreen && controls ? fullscreenPlacement(controls.getBoundingClientRect(), window.innerHeight) : null;
+    if (placement) {
+      mini.style.left = `${placement.left}px`;
+      mini.style.bottom = `${placement.bottom}px`;
+    } else {
+      mini.style.left = '';
+      mini.style.bottom = '';
+    }
+    const hide = miniHidden({ fullscreen, controlsHidden: !!player?.classList.contains('ytp-autohide'), hovered: miniHovered });
+    if (hide === mini.classList.contains('ycp-hidden')) return;
+    mini.classList.toggle('ycp-hidden', hide);
+    // The list goes with the controls, so the next mouse move brings back only the bar.
+    if (hide && isListOpen()) setListOpen(false);
+  }
+
+  document.addEventListener('fullscreenchange', updateMiniVisibility);
+  document.addEventListener('webkitfullscreenchange', updateMiniVisibility);
+  window.addEventListener('resize', updateMiniVisibility);
 
   onPage(syncWatch);
   document.addEventListener('ended', onVideoEnded, true);

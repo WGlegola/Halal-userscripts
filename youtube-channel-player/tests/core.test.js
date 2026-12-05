@@ -145,3 +145,21 @@ test('decideOnWatch', async (t) => {
     assert.deepEqual(core.decideOnWatch(q, 'x', 0, 1000), { action: 'pause' }));
   await t.test('no video id → none', () => assert.deepEqual(core.decideOnWatch(q, null, 0, 1000), { action: 'none' }));
 });
+
+test('miniHidden hides the panel only in fullscreen while YouTube hides its controls', () => {
+  assert.equal(core.miniHidden({ fullscreen: true, controlsHidden: true, hovered: false }), true);
+  assert.equal(core.miniHidden({ fullscreen: true, controlsHidden: false, hovered: false }), false);
+  assert.equal(core.miniHidden({ fullscreen: true, controlsHidden: true, hovered: true }), false);
+  assert.equal(core.miniHidden({ fullscreen: false, controlsHidden: true, hovered: false }), false);
+});
+
+test('fullscreenPlacement puts the panel just above the player controls', () => {
+  assert.deepEqual(core.fullscreenPlacement({ left: 12, top: 1000, width: 1900, height: 60 }, 1080), { left: 12, bottom: 88 });
+});
+
+test('fullscreenPlacement gives up on a control bar it cannot place against', () => {
+  // Hidden (zero-size) or off-screen bars would push the panel off-screen: keep the default spot.
+  assert.equal(core.fullscreenPlacement({ left: 0, top: 0, width: 0, height: 0 }, 1080), null);
+  assert.equal(core.fullscreenPlacement({ left: 12, top: 1200, width: 1900, height: 60 }, 1080), null);
+  assert.equal(core.fullscreenPlacement({ left: 12, top: 40, width: 1900, height: 60 }, 1080), null);
+});

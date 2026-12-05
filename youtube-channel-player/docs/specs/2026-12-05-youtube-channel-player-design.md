@@ -88,3 +88,12 @@ leaving the watch page.
   the list renders and filled in.
 - Panels use their own light/dark palette keyed on YouTube's `html[dark]`; YouTube's
   `--yt-spec-*` variables are no longer defined (checked 2026-12-05).
+
+## Addendum — fullscreen (2026-12-05)
+
+YouTube's fullscreen keeps the whole page fullscreen, so the fixed watch-page panel covered the
+video. In fullscreen the panel now follows the player's controls: positioned 8 px above
+`.ytp-chrome-bottom`, hidden (fade) while `#movie_player` has `ytp-autohide`, kept while hovered,
+and an open list closes when it hides. If the control bar has no usable box (hidden behind an
+error screen) the panel keeps its default bottom-left spot. Chosen over hiding it outright or
+moving the controls into YouTube's player bar.
