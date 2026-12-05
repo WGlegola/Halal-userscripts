@@ -28,6 +28,8 @@ version 0.7.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), C
 - **Queue list:** every item with its thumbnail, title, length and a **Video** / **Short** /
   **Live** tag. Click any row to jump there.
 - **Stays in sync:** picks up new uploads by itself, or when you press **⟳**, while you watch.
+- **New on finished lists:** lists you've watched to the end are checked for new videos. A badge
+  on the top-bar icon and a `2 new` tag on the list show them, and Continue plays just those.
 - **Light and dark:** follows YouTube's theme.
 - **Out of the way in fullscreen:** shows and hides together with YouTube's player controls.
 - **Big channels:** thousands of uploads load in seconds, with a live count.
@@ -135,7 +137,29 @@ playing video stays put.
 For channels a check reads only the 100 newest uploads, and after a longer break it reloads the
 whole list. Playlists are always reloaded in full, since items can be added anywhere in them.
 
-### 6. Wandering off
+### 6. New videos on finished lists
+
+<img src="screenshots/topbar-badge.png" width="225" alt="The Saved lists icon in YouTube's top bar with a red badge: 2">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="screenshots/new-videos-dark.png">
+  <img src="screenshots/new-videos-light.png" width="680" alt="A finished playlist in the Saved lists window, 3 / 3, tagged 2 new">
+</picture>
+
+Once you reach the end of a list, the script keeps an eye on it. Every 30 minutes it looks for
+videos the list didn't have when you finished it: new uploads on a channel, or videos added
+anywhere in a playlist. When it finds some:
+- the top-bar icon gets a red badge with the number of new videos (`9+` above nine),
+- the list's row in Saved lists says `2 new`.
+
+**Continue** then plays just the new videos, in the list's order, and stops: it doesn't go on into
+ones you've seen. Clicking an older video in the queue list switches back to playing straight on.
+The tag and badge clear as soon as the list plays.
+
+Checks run only while a YouTube tab is open; a userscript can't watch in the background.
+**Start over** or changing a list's types forgets what was seen.
+
+### 7. Wandering off
 
 <img src="screenshots/queue-paused.png" width="351" alt="Queue paused, with Back to #10, sync, list, saved lists and stop buttons">
 
@@ -175,7 +199,7 @@ video ends (ads excluded) the next one opens. Stored in the browser:
 
 | Key | Where | What |
 |---|---|---|
-| `ycp:lists` | localStorage | saved lists: channel or playlist, selection, last video, position, when |
+| `ycp:lists` | localStorage | saved lists: channel or playlist, selection, last video, position, when; for finished lists also what was seen and what's new |
 | `ycp:settings` | localStorage | default types and order for new channel lists |
 | `ycp:queue` | sessionStorage | the running list (this tab only) |
 | `ycp:list-open` | sessionStorage | whether the queue list is open |
