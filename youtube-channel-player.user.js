@@ -125,16 +125,28 @@
     return status === 'ERROR' || status === 'UNPLAYABLE';
   }
 
+  // A playable error belongs to the tracked video only when the player reports that video
+  // (when it can't say, trust the status).
+  function shouldCountError(status, playerVideoId, trackedId) {
+    return isSkippableStatus(status) && (!playerVideoId || playerVideoId === trackedId);
+  }
+
   function decideOnWatch(queue, videoId, endedAt, now) {
     if (!queue || !videoId) return { action: 'none' };
-    const at = queue.ids.indexOf(videoId);
-    if (at >= 0) return { action: 'track', index: at };
-    // The controller advances queue.index when a queued video ends, so a foreign video arriving
-    // right after that is YouTube's autoplay: go back to the queue's current item.
+    if (videoId === queue.ids[queue.index]) return { action: 'track', index: queue.index };
+    // The controller advances queue.index when a queued video ends, so any other video arriving
+    // right after that (even one from the same channel) is YouTube's autoplay: go back.
     if (endedAt > 0 && now - endedAt <= REDIRECT_WINDOW_MS) {
       return { action: 'redirect', index: queue.index };
     }
+    const at = queue.ids.indexOf(videoId);
+    if (at >= 0) return { action: 'track', index: at };
     return { action: 'pause' };
+  }
+
+  // Once the queue has landed (or been sent back), a later unrelated video is the user's choice.
+  function nextEndedAt(decision, endedAt) {
+    return decision.action === 'track' || decision.action === 'redirect' ? 0 : endedAt;
   }
 
   // ───────────────────────── data (InnerTube, no DOM) ─────────────────────────
@@ -150,7 +162,7 @@
     return { client: { clientName: 'WEB', clientVersion: version, hl: 'en', gl: 'US' } };
   }
 
-  async function innertube(endpoint, body) {
+  async function innertube(endpoint, body, isComplete = () => true) {
     let lastError;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
@@ -161,7 +173,9 @@
           body: JSON.stringify({ context: clientContext(), ...body }),
         });
         if (!res.ok) throw new Error(`${endpoint} HTTP ${res.status}`);
-        return await res.json();
+        const json = await res.json();
+        if (!isComplete(json)) throw new Error(`${endpoint}: incomplete response`);
+        return json;
       } catch (err) {
         lastError = err;
         if (attempt < MAX_ATTEMPTS) await sleep(300 * attempt);
@@ -170,19 +184,28 @@
     throw lastError;
   }
 
+  // A first page is complete with contents (or alerts, for a playlist that doesn't exist); a
+  // continuation page only with its appended items. Anything else is a flake, not the end.
+  const isFirstPage = (json) => !!(json && (json.contents || json.alerts));
+  const isContinuationPage = (json) => Array.isArray(json?.onResponseReceivedActions);
+
   async function fetchList(playlistId, onProgress) {
     const items = [];
     const usedTokens = new Set();
     let request = { browseId: 'VL' + playlistId };
     for (let pages = 0; pages < MAX_PAGES; pages++) {
-      const { items: pageItems, continuation } = extractPlaylistPage(await innertube('browse', request));
+      const json = await innertube('browse', request, request.continuation ? isContinuationPage : isFirstPage);
+      const { items: pageItems, continuation } = extractPlaylistPage(json);
       items.push(...pageItems);
       if (onProgress) onProgress(items.length);
-      if (!continuation || usedTokens.has(continuation)) break;
+      if (!continuation) return items;
+      if (usedTokens.has(continuation)) throw new Error(`${playlistId}: continuation token repeated`);
       usedTokens.add(continuation);
       request = { continuation };
     }
-    return items;
+    const err = new Error(`${playlistId}: more than ${MAX_PAGES} pages`);
+    err.userMessage = `This channel is too large to queue (over ${MAX_PAGES * 100} items).`;
+    throw err;
   }
 
   async function loadQueueIds(channelId, kinds, order, onProgress) {
@@ -230,7 +253,9 @@
       progressKey,
       resumeIndex,
       isSkippableStatus,
+      shouldCountError,
       decideOnWatch,
+      nextEndedAt,
     };
     return;
   }
@@ -366,6 +391,7 @@
       box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
     #ycp-mini .ycp-info { margin-right: 4px; }
     #ycp-mini button { padding: 4px 10px; }
+    #ycp-mini .ycp-note { font-weight: 400; color: var(--yt-spec-text-secondary, #606060); }
   `;
 
   function injectStyles() {
@@ -451,7 +477,7 @@
         goToVideo(ids[index]);
       } catch (err) {
         log(err);
-        status.textContent = "Couldn't load the list. Try again.";
+        status.textContent = err.userMessage || "Couldn't load the list. Try again.";
       } finally {
         busy = false;
         render();
@@ -522,6 +548,7 @@
   let lastEndedAt = 0;
   let errorSince = 0;
   let errorSkips = 0;
+  let stalled = false;
   let finishedUntil = 0;
   let mini = null;
 
@@ -563,6 +590,7 @@
   function syncWatch() {
     const q = readQueue();
     const decision = decideOnWatch(q, currentVideoId(), lastEndedAt, Date.now());
+    lastEndedAt = nextEndedAt(decision, lastEndedAt);
     errorSince = 0;
     if (decision.action === 'track') {
       q.index = decision.index;
@@ -570,7 +598,6 @@
       writeQueue(q);
       saveProgress(q);
     } else if (decision.action === 'redirect') {
-      lastEndedAt = 0;
       moveTo(decision.index);
       return;
     } else if (decision.action === 'pause' && !q.paused) {
@@ -607,12 +634,25 @@
     return player.getPlayerResponse()?.playabilityStatus?.status;
   }
 
+  function playerVideoId() {
+    const player = document.getElementById('movie_player');
+    return typeof player?.getVideoData === 'function' ? player.getVideoData()?.video_id : undefined;
+  }
+
+  function setStalled(value) {
+    if (stalled === value) return;
+    stalled = value;
+    renderMini();
+  }
+
   function checkPlayerError() {
     const q = readQueue();
-    if (!isTracking(q) || !isSkippableStatus(playabilityStatus()) || errorSkips >= MAX_ERROR_SKIPS) {
+    if (!isTracking(q) || !shouldCountError(playabilityStatus(), playerVideoId(), q.ids[q.index])) {
       errorSince = 0;
+      setStalled(false);
       return;
     }
+    if (errorSkips >= MAX_ERROR_SKIPS) return setStalled(true);
     if (!errorSince) errorSince = Date.now();
     else if (Date.now() - errorSince >= ERROR_SKIP_MS) {
       errorSince = 0;
@@ -638,13 +678,18 @@
       b.disabled = disabled;
       return b;
     };
+    // A move the user asks for re-arms the error skip.
+    const userMove = (index) => {
+      errorSkips = 0;
+      moveTo(index);
+    };
     const stop = button('■', 'Stop queue', stopQueue);
     if (finished) {
       mini.replaceChildren(el('span', { className: 'ycp-info', text: 'Queue finished' }));
     } else if (q.paused) {
       mini.replaceChildren(
         el('span', { className: 'ycp-info', text: 'Queue paused' }),
-        button(`Back to #${q.index + 1}`, `Back to #${q.index + 1}`, () => moveTo(q.index)),
+        button(`Back to #${q.index + 1}`, `Back to #${q.index + 1}`, () => userMove(q.index)),
         stop,
       );
     } else {
@@ -653,10 +698,13 @@
           className: 'ycp-info',
           text: `${q.channelName} · ${ORDER_LABEL[q.order]} · ${q.index + 1} / ${q.ids.length}`,
         }),
-        button('◀', 'Previous', () => moveTo(q.index - 1), q.index === 0),
-        button('▶', 'Next', () => moveTo(q.index + 1)),
+        button('◀', 'Previous', () => userMove(q.index - 1), q.index === 0),
+        button('▶', 'Next', () => userMove(q.index + 1)),
         stop,
       );
+      if (stalled) {
+        mini.append(el('span', { className: 'ycp-note', text: `Stopped after ${MAX_ERROR_SKIPS} unplayable videos — ▶ to go on` }));
+      }
     }
   }
 

@@ -91,6 +91,20 @@ test('isSkippableStatus skips broken videos but never sign-in or bot checks', ()
   }
 });
 
+test('nextEndedAt closes the hijack window once the queue has landed or redirected', () => {
+  assert.equal(core.nextEndedAt({ action: 'track', index: 1 }, 5000), 0);
+  assert.equal(core.nextEndedAt({ action: 'redirect', index: 1 }, 5000), 0);
+  assert.equal(core.nextEndedAt({ action: 'pause' }, 5000), 5000);
+  assert.equal(core.nextEndedAt({ action: 'none' }, 5000), 5000);
+});
+
+test('shouldCountError ignores a stale error from the previous video', () => {
+  assert.equal(core.shouldCountError('ERROR', 'old', 'new'), false);
+  assert.equal(core.shouldCountError('ERROR', 'new', 'new'), true);
+  assert.equal(core.shouldCountError('UNPLAYABLE', undefined, 'new'), true);
+  assert.equal(core.shouldCountError('LOGIN_REQUIRED', 'new', 'new'), false);
+});
+
 test('decideOnWatch', async (t) => {
   const q = { channelId: 'UC1', channelName: 'X', kinds: ['videos'], order: 'oldest', ids: ['a', 'b', 'c'], index: 1, paused: false };
   await t.test('no queue → none', () => assert.deepEqual(core.decideOnWatch(null, 'a', 0, 1000), { action: 'none' }));
@@ -100,6 +114,10 @@ test('decideOnWatch', async (t) => {
   // On "ended" the controller has already advanced queue.index, so a hijack goes back to queue.index.
   await t.test('foreign video right after end → redirect to the current queue item', () =>
     assert.deepEqual(core.decideOnWatch(q, 'x', 5000, 9000), { action: 'redirect', index: 1 }));
+  await t.test('another queue item right after an end is a hijack too → redirect', () =>
+    assert.deepEqual(core.decideOnWatch(q, 'c', 5000, 6000), { action: 'redirect', index: 1 }));
+  await t.test('the expected item right after an end → track', () =>
+    assert.deepEqual(core.decideOnWatch(q, 'b', 5000, 6000), { action: 'track', index: 1 }));
   await t.test('redirect works for the last item too', () =>
     assert.deepEqual(core.decideOnWatch({ ...q, index: 2 }, 'x', 5000, 6000), { action: 'redirect', index: 2 }));
   await t.test('foreign video after the 8 s window → pause', () =>

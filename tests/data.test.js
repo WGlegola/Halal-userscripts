@@ -9,11 +9,13 @@ const page = (ids, token) => ({
     ...(token ? [{ continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token } } } }] : []),
   ],
 });
+// Continuation responses carry their items in onResponseReceivedActions, like YouTube's.
+const contPage = (ids, token) => ({ onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: page(ids, token).contents } }] });
 const MISSING = { alerts: [{ alertRenderer: { type: 'ERROR', text: { runs: [{ text: 'The playlist does not exist.' }] } } }] };
 
 const CHANNEL = {
   VLUUx: page(['a', 'b', 'c'], 'T1'),
-  T1: page(['d', 'e']),
+  T1: contPage(['d', 'e']),
   VLUULFx: page(['a', 'c']),
   VLUULVx: MISSING,
 };
@@ -86,11 +88,36 @@ test('loadQueueIds reports the summed count across lists', async () => {
   assert.equal(seen[seen.length - 1], 5);
 });
 
-test('fetchList stops when a continuation token repeats', async () => {
-  const calls = fakeFetch(() => page(['z'], 'SAME'));
-  const items = await ycp.fetchList('UUloop');
-  assert.equal(calls.length, 2);
-  assert.equal(items.length, 2);
+test('fetchList rejects when a continuation token repeats', async () => {
+  fakeFetch((body) => (body.continuation ? { onResponseReceivedActions: [page(['z'], 'SAME')] } : page(['z'], 'SAME')));
+  await assert.rejects(ycp.fetchList('UUloop'));
+});
+
+
+test('fetchList retries an incomplete continuation page', async () => {
+  let bad = 1;
+  fakeFetch((body) => {
+    if (!body.continuation) return page(['a'], 'T8');
+    return bad-- > 0 ? { responseContext: {} } : contPage(['b']);
+  });
+  assert.deepEqual((await ycp.fetchList('UUflaky')).map((it) => it.id), ['a', 'b']);
+});
+
+test('fetchList rejects when a continuation page stays incomplete', async () => {
+  const calls = fakeFetch((body) => (body.continuation ? { responseContext: {} } : page(['a'], 'T9')));
+  await assert.rejects(ycp.fetchList('UUbad'));
+  assert.equal(calls.length, 4);
+});
+
+test('fetchList rejects a first page with neither contents nor alerts', async () => {
+  fakeFetch(() => ({ responseContext: {} }));
+  await assert.rejects(ycp.fetchList('UUempty'));
+});
+
+test('fetchList rejects past the page cap with a readable message', async () => {
+  let n = 0;
+  fakeFetch((body) => (body.continuation ? contPage(['z'], 'T' + ++n) : page(['z'], 'T0')));
+  await assert.rejects(ycp.fetchList('UUhuge'), (err) => /too large/i.test(err.userMessage));
 });
 
 test('innertube retries a failed request', async () => {
