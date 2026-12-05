@@ -132,3 +132,32 @@ smart button: **Save to lists**, or **▶ Continue · <selection>** + **✎ Edit
 can be a saved list (its own order or reversed; no type filter; mixes and private lists refused).
 Lists now have their own ids, so types and order can be edited in place. Plan:
 `docs/plans/2026-12-05-lists-in-window.md`.
+
+## Addendum — new videos on finished lists (2026-12-05)
+
+**Why:** once a list is watched to the end, the user wants to know when it gets something new
+without opening each channel or playlist.
+
+- **Finished list:** one whose saved position is its last item (position = total).
+- **Checks** run only while a YouTube tab is open (a userscript has no background; no system
+  notifications): on page load and then every 30 minutes per finished list. The check time is
+  stored with the list, so several tabs don't repeat each other's checks.
+- **What's new:** any video not in the list when it was finished. The list keeps the ids it had at
+  that point, so this works for both orders (newest first puts new uploads at the top, before the
+  finish) and for playlists, where videos can be added anywhere. Channels: the first page of each
+  needed list (1–3 requests). Playlists: the whole playlist.
+- **Saved lists window:** the row shows a `N new` tag next to its position.
+- **Top-bar icon:** a red badge with the number of new videos across lists (`9+` above nine),
+  tooltip "N new videos in M lists"; other tabs follow through the `storage` event.
+- **Continue** on a list with new videos starts at the first new one; they keep the queue list's
+  **New** tag until played. The row tag and the badge clear once the list is started.
+
+### Approaches
+
+1. **Remember the ids at the finish (picked).** Exact for every order and source; costs some
+   storage per finished list.
+2. **Count what comes after the last video.** No extra storage, but misses everything for newest
+   first and for playlists that add to the top.
+3. **Compare totals.** Cheapest, but deletions hide additions and it can't say which are new.
+
+Not included: system notifications, a marker on the channel/playlist page button.
