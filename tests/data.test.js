@@ -11,6 +11,7 @@ const page = (ids, token) => ({
 });
 // Continuation responses carry their items in onResponseReceivedActions, like YouTube's.
 const contPage = (ids, token) => ({ onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: page(ids, token).contents } }] });
+const ids = (items) => items.map((it) => it.id);
 const MISSING = { alerts: [{ alertRenderer: { type: 'ERROR', text: { runs: [{ text: 'The playlist does not exist.' }] } } }] };
 
 const CHANNEL = {
@@ -61,30 +62,30 @@ test('requests go to the InnerTube endpoint without cookies', async () => {
   assert.equal(body.context.client.hl, 'en');
 });
 
-test('loadQueueIds derives shorts as uploads minus videos and lives', async () => {
+test('loadQueue derives shorts as uploads minus videos and lives', async () => {
   fakeFetch(serve(CHANNEL));
-  assert.deepEqual(await ycp.loadQueueIds('UCx', ['shorts'], 'newest'), ['b', 'd', 'e']);
+  assert.deepEqual(ids(await ycp.loadQueue('UCx', ['shorts'], 'newest')), ['b', 'd', 'e']);
 });
 
-test('loadQueueIds reverses for oldest first', async () => {
+test('loadQueue reverses for oldest first', async () => {
   fakeFetch(serve(CHANNEL));
-  assert.deepEqual(await ycp.loadQueueIds('UCx', ['shorts'], 'oldest'), ['e', 'd', 'b']);
+  assert.deepEqual(ids(await ycp.loadQueue('UCx', ['shorts'], 'oldest')), ['e', 'd', 'b']);
 });
 
-test('loadQueueIds keeps videos and lives in upload order', async () => {
+test('loadQueue keeps videos and lives in upload order', async () => {
   fakeFetch(serve(CHANNEL));
-  assert.deepEqual(await ycp.loadQueueIds('UCx', ['videos', 'lives'], 'newest'), ['a', 'c']);
+  assert.deepEqual(ids(await ycp.loadQueue('UCx', ['videos', 'lives'], 'newest')), ['a', 'c']);
 });
 
-test('loadQueueIds returns nothing for a channel without lives', async () => {
+test('loadQueue returns nothing for a channel without lives', async () => {
   fakeFetch(serve(CHANNEL));
-  assert.deepEqual(await ycp.loadQueueIds('UCx', ['lives'], 'newest'), []);
+  assert.deepEqual(ids(await ycp.loadQueue('UCx', ['lives'], 'newest')), []);
 });
 
-test('loadQueueIds reports the summed count across lists', async () => {
+test('loadQueue reports the summed count across lists', async () => {
   fakeFetch(serve(CHANNEL));
   const seen = [];
-  await ycp.loadQueueIds('UCx', ['videos', 'shorts'], 'newest', (n) => seen.push(n));
+  await ycp.loadQueue('UCx', ['videos', 'shorts'], 'newest', (n) => seen.push(n));
   assert.equal(seen[seen.length - 1], 5);
 });
 

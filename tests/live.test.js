@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const ycp = require('../youtube-channel-player.user.js');
 
 const skip = !process.env.YCP_LIVE;
+const idsOf = (items) => items.map((it) => it.id);
 const VERITASIUM = 'UCHnyfMqiRRG1u-2MsSQLbXA';
 
 test('resolves a handle to its channel id', { skip }, async () => {
@@ -12,14 +13,14 @@ test('resolves a handle to its channel id', { skip }, async () => {
 });
 
 test('builds full videos and shorts lists in both orders', { skip, timeout: 240000 }, async () => {
-  const videos = await ycp.loadQueueIds(VERITASIUM, ['videos'], 'newest');
+  const videos = idsOf(await ycp.loadQueue(VERITASIUM, ['videos'], 'newest'));
   assert.ok(videos.length >= 455, `videos: ${videos.length}`);
 
-  const shorts = await ycp.loadQueueIds(VERITASIUM, ['shorts'], 'newest');
+  const shorts = idsOf(await ycp.loadQueue(VERITASIUM, ['shorts'], 'newest'));
   assert.ok(shorts.length >= 100, `shorts: ${shorts.length}`);
   const videoSet = new Set(videos);
   assert.equal(shorts.filter((id) => videoSet.has(id)).length, 0);
 
-  const oldest = await ycp.loadQueueIds(VERITASIUM, ['videos'], 'oldest');
+  const oldest = idsOf(await ycp.loadQueue(VERITASIUM, ['videos'], 'oldest'));
   assert.deepEqual(oldest, [...videos].reverse());
 });

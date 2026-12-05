@@ -47,21 +47,27 @@
     const drop = new Set(subtract.flat().map((it) => it.id));
     const only = keep.length ? new Set(keep.flat().map((it) => it.id)) : null;
     const seen = new Set();
-    const ids = [];
+    const queue = [];
     for (const it of base) {
       if (!it.playable || drop.has(it.id) || (only && !only.has(it.id)) || seen.has(it.id)) continue;
       seen.add(it.id);
-      ids.push(it.id);
+      queue.push(it);
     }
-    return order === 'oldest' ? ids.reverse() : ids;
+    return order === 'oldest' ? queue.reverse() : queue;
   }
 
   const DURATION_RE = /^\d{1,2}(:\d{2}){1,2}$/;
 
-  function hasDurationBadge(node) {
-    if (!node || typeof node !== 'object') return false;
-    if (node.thumbnailBadgeViewModel && DURATION_RE.test(node.thumbnailBadgeViewModel.text || '')) return true;
-    return Object.values(node).some(hasDurationBadge);
+  // The thumbnail's duration badge ("12:04"); upcoming and live-now items have none.
+  function findDuration(node) {
+    if (!node || typeof node !== 'object') return null;
+    const text = node.thumbnailBadgeViewModel?.text;
+    if (typeof text === 'string' && DURATION_RE.test(text)) return text;
+    for (const v of Object.values(node)) {
+      const found = findDuration(v);
+      if (found) return found;
+    }
+    return null;
   }
 
   function findToken(node) {
@@ -85,18 +91,28 @@
       if (node.lockupViewModel) {
         const lv = node.lockupViewModel;
         if (lv.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO' && lv.contentId) {
-          items.push({ id: lv.contentId, playable: hasDurationBadge(lv.contentImage) });
+          const duration = findDuration(lv.contentImage);
+          const title = lv.metadata?.lockupMetadataViewModel?.title?.content || '';
+          items.push({ id: lv.contentId, playable: duration !== null, title, duration });
         }
         return;
       }
       if (node.shortsLockupViewModel) {
-        const id = node.shortsLockupViewModel.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId;
-        if (id) items.push({ id, playable: true });
+        const s = node.shortsLockupViewModel;
+        const id = s.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId;
+        if (id) items.push({ id, playable: true, title: s.overlayMetadata?.primaryText?.content || '', duration: null });
         return;
       }
       if (node.playlistVideoRenderer) {
         const r = node.playlistVideoRenderer;
-        if (r.videoId) items.push({ id: r.videoId, playable: r.isPlayable !== false && !r.upcomingEventData });
+        if (r.videoId) {
+          items.push({
+            id: r.videoId,
+            playable: r.isPlayable !== false && !r.upcomingEventData,
+            title: r.title?.runs?.[0]?.text ?? r.title?.simpleText ?? '',
+            duration: r.lengthText?.simpleText ?? null,
+          });
+        }
         return;
       }
       const cont = node.continuationItemViewModel || node.continuationItemRenderer;
@@ -208,7 +224,7 @@
     throw err;
   }
 
-  async function loadQueueIds(channelId, kinds, order, onProgress) {
+  async function loadQueue(channelId, kinds, order, onProgress) {
     const plan = planFetch(kinds);
     if (!plan) return [];
     const lists = [...new Set([plan.base, ...plan.subtract, ...plan.keep])];
@@ -243,7 +259,7 @@
     module.exports = {
       innertube,
       fetchList,
-      loadQueueIds,
+      loadQueue,
       resolveChannelId,
       parseChannelPath,
       playlistIdFor,
@@ -285,8 +301,10 @@
     try {
       if (value == null) storage.removeItem(key);
       else storage.setItem(key, JSON.stringify(value));
+      return true;
     } catch (err) {
       log('storage write failed', err);
+      return false;
     }
   }
 
@@ -465,14 +483,18 @@
       render();
       try {
         channelId = await resolveChannelId(ref);
-        const ids = await loadQueueIds(channelId, kinds, order, (n) => (status.textContent = `Loading… ${n}`));
+        const items = await loadQueue(channelId, kinds, order, (n) => (status.textContent = `Loading… ${n}`));
         if (!panel.isConnected) return;
-        if (!ids.length) {
+        if (!items.length) {
           status.textContent = 'Nothing to play';
           return;
         }
+        const ids = items.map((it) => it.id);
         const index = resume ? resumeIndex(ids, savedProgress()) : 0;
-        writeQueue({ channelId, channelName, kinds, order, ids, index, paused: false });
+        const queue = { channelId, channelName, kinds, order, ids, index, paused: false };
+        // Titles make the list readable but are optional: drop them if storage is too full.
+        const withTitles = { ...queue, titles: items.map((it) => it.title), durations: items.map((it) => it.duration) };
+        if (!writeQueue(withTitles)) writeQueue(queue);
         status.textContent = '';
         goToVideo(ids[index]);
       } catch (err) {

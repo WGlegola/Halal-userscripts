@@ -54,23 +54,29 @@ test('planFetch returns null when nothing is selected', () => {
   assert.equal(core.planFetch([]), null);
 });
 
-const item = (id, playable = true) => ({ id, playable });
+const item = (id, playable = true) => ({ id, playable, title: 'T' + id, duration: null });
+const idsOf = (items) => items.map((it) => it.id);
 const [a, b, c, d, e] = [item('a'), item('b', false), item('c'), item('d'), item('e')];
 
 test('buildQueue drops unplayable and subtracted items, keeping order', () => {
-  assert.deepEqual(core.buildQueue([a, b, c, d, e], [[c]], [], 'newest'), ['a', 'd', 'e']);
+  assert.deepEqual(idsOf(core.buildQueue([a, b, c, d, e], [[c]], [], 'newest')), ['a', 'd', 'e']);
 });
 
 test('buildQueue reverses for oldest first', () => {
-  assert.deepEqual(core.buildQueue([a, b, c, d, e], [[c]], [], 'oldest'), ['e', 'd', 'a']);
+  assert.deepEqual(idsOf(core.buildQueue([a, b, c, d, e], [[c]], [], 'oldest')), ['e', 'd', 'a']);
 });
 
 test('buildQueue keeps only items present in keep lists', () => {
-  assert.deepEqual(core.buildQueue([a, c, d, e], [], [[a], [e]], 'newest'), ['a', 'e']);
+  assert.deepEqual(idsOf(core.buildQueue([a, c, d, e], [], [[a], [e]], 'newest')), ['a', 'e']);
+});
+
+test('buildQueue returns the items themselves, titles included', () => {
+  const [first] = core.buildQueue([a, c], [], [], 'newest');
+  assert.deepEqual(first, { id: 'a', playable: true, title: 'Ta', duration: null });
 });
 
 test('buildQueue removes duplicates', () => {
-  assert.deepEqual(core.buildQueue([a, a, c], [], [], 'newest'), ['a', 'c']);
+  assert.deepEqual(idsOf(core.buildQueue([a, a, c], [], [], 'newest')), ['a', 'c']);
 });
 
 test('progressKey is stable regardless of kind order', () => {

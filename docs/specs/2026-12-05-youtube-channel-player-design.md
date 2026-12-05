@@ -64,3 +64,18 @@ plays through the selected channel media in that order.
 - Exact DOM anchor for the panel, styling (match YouTube light/dark).
 - Parsing details of the `browse` response (walk the JSON generically to survive layout
   changes), list caching between Play and Resume.
+
+## Addendum — queue list (approved 2026-12-05)
+
+**Intent:** see what's queued, where you are and what's next, and jump anywhere, without
+leaving the watch page.
+
+- **☰ List** button on the watch-page mini panel (both playing and paused states) opens a
+  scrollable list *above* the panel; ☰ again or Esc closes it. Open/closed is remembered
+  per tab, so it stays open across videos.
+- Each row: number, thumbnail, title (up to two lines), length. Earlier items dimmed,
+  current item highlighted and kept in view; clicking a row jumps there.
+- Titles and lengths come from the playlist data already downloaded (no extra requests) and
+  are stored with the queue. Queues saved before this change show "Video #N".
+- Thumbnails load lazily (`i.ytimg.com/vi/<id>/mqdefault.jpg`); thousands of rows are fine.
+- Placement rejected: YouTube's right-hand sidebar (more fragile DOM, not what was asked).
