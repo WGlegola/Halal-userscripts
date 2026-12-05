@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Channel Player
 // @namespace    halal-userscripts
-// @version      0.9.0
+// @version      0.9.1
 // @description  Play a channel's videos, shorts and lives in order — newest or oldest first.
 // @match        https://www.youtube.com/*
 // @grant        none
@@ -438,6 +438,10 @@
     return `Imported: ${added.length} added, ${updated.length} updated${extra}`;
   }
 
+  function importPrompt({ added, updated }, skipped, name) {
+    return `Import ${name}? ${added.length} to add, ${updated.length} to update${skipped ? ` (${skipped} skipped)` : ''}`;
+  }
+
   // ── lists of any source (channels, playlists) ──
 
   const UNPLAYABLE_LIST = "Mixes and private playlists (Watch later, Liked videos) can't be played as lists.";
@@ -866,6 +870,7 @@
       parseExport,
       mergeLists,
       importSummary,
+      importPrompt,
       resumePlan,
       nextIndex,
       isSkippableStatus,
@@ -1158,6 +1163,7 @@
     #ycp-manager .ycp-empty { padding: 24px 8px; margin: 0; }
     #ycp-manager footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; }
     #ycp-manager footer .ycp-saved-status { margin-right: auto; }
+    #ycp-manager .ycp-question { color: var(--ycp-text); font-weight: 500; }
     #ycp-list .ycp-kind-new { color: var(--ycp-new); background: var(--ycp-new-bg); }
     #ycp-manager .ycp-new-tag { margin-left: 8px; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: 500;
       color: var(--ycp-new); background: var(--ycp-new-bg); }
@@ -1754,6 +1760,9 @@
   let managerEl = null;
   let undo = null;
   let editor = null; // { mode: 'new' | 'edit', id?, draft, text, status, busy }
+  // The one question waiting for an answer: { kind: 'restart' | 'remove', id } in a row, or
+  // { kind: 'import', lists, skipped, prompt } | { kind: 'removeAll' } in the footer.
+  let confirming = null;
   let highlight = new Set();
   const lookedUp = new Set();
 
@@ -1797,6 +1806,7 @@
   function closeManager() {
     finishUndo();
     importNote = '';
+    confirming = null;
     editor = null;
     highlight = new Set();
     managerEl?.remove();
@@ -1827,12 +1837,50 @@
     const empty = el('p', { className: 'ycp-empty', text: 'No saved lists yet. Use ＋ New list, or "Save to lists" on a channel or playlist page.' });
     managerEl.querySelector('.ycp-lists').replaceChildren(...(rows.length ? rows : [empty]));
     managerEl.querySelector('h2').textContent = lists.length ? `Saved lists (${lists.length})` : 'Saved lists';
-    managerEl.querySelector('footer').replaceChildren(
-      el('span', { className: 'ycp-saved-status', role: 'status', text: importNote }),
-      ...(lists.length ? [el('button', { type: 'button', text: '⤓ Export', title: 'Save all lists to a file', onclick: exportLists })] : []),
-      el('button', { type: 'button', text: '⤒ Import', title: 'Add lists from an exported file', onclick: chooseImport }),
-      ...(lists.length > 1 ? [el('button', { type: 'button', text: 'Remove all', onclick: removeAll })] : []),
-    );
+    const footer = managerEl.querySelector('footer');
+    if (confirming?.kind === 'import') {
+      const pending = confirming;
+      footer.replaceChildren(...confirmControls(pending.prompt, '⤒ Import', () => applyImport(pending)));
+    } else if (confirming?.kind === 'removeAll') {
+      footer.replaceChildren(...confirmControls(`Remove all ${lists.length} lists? This can't be undone.`, 'Remove all', removeAll));
+    } else {
+      footer.replaceChildren(
+        el('span', { className: 'ycp-saved-status', role: 'status', text: importNote }),
+        ...(lists.length ? [el('button', { type: 'button', text: '⤓ Export', title: 'Save all lists to a file', onclick: exportLists })] : []),
+        el('button', { type: 'button', text: '⤒ Import', title: 'Add lists from an exported file', onclick: chooseImport }),
+        ...(lists.length > 1 ? [el('button', { type: 'button', text: 'Remove all', onclick: () => ask({ kind: 'removeAll' }) })] : []),
+      );
+    }
+    managerEl.querySelector('.ycp-confirm-cancel')?.focus();
+  }
+
+  // ── asking before risky actions ──
+
+  function ask(question) {
+    confirming = question;
+    renderManager();
+  }
+
+  function cancelQuestion() {
+    confirming = null;
+    renderManager();
+  }
+
+  // The question, Cancel (focused, so Enter doesn't do the risky thing) and the action.
+  function confirmControls(text, label, onYes) {
+    return [
+      el('span', { className: 'ycp-saved-status ycp-question', role: 'alert', text }),
+      el('button', { type: 'button', className: 'ycp-confirm-cancel', text: 'Cancel', onclick: cancelQuestion }),
+      el('button', {
+        type: 'button',
+        className: 'ycp-primary',
+        text: label,
+        onclick: () => {
+          confirming = null;
+          onYes();
+        },
+      }),
+    ];
   }
 
   // ── export / import ──
@@ -1867,16 +1915,32 @@
     importInput.click();
   }
 
+  // Reads the file, then asks with what it would change (nothing to change: just says so).
   async function importFile(file) {
+    importNote = '';
     try {
       const { lists, skipped } = parseExport(await file.text());
       const result = mergeLists(readLists(), lists);
-      if (!writeLists(result.lists)) throw Object.assign(new Error('write failed'), { userMessage: "Couldn't save: browser storage is full." });
-      importNote = importSummary(result, skipped);
-      highlight = new Set([...result.added, ...result.updated]);
+      if (result.added.length || result.updated.length) {
+        confirming = { kind: 'import', lists, skipped, prompt: importPrompt(result, skipped, file.name) };
+      } else {
+        importNote = importSummary(result, skipped);
+      }
     } catch (err) {
       log(err);
       importNote = err.userMessage || "Couldn't read that file.";
+    }
+    if (managerEl) renderManager();
+  }
+
+  // Merged again at the moment of the yes: lists may have changed while the question was open.
+  function applyImport(pending) {
+    const result = mergeLists(readLists(), pending.lists);
+    if (writeLists(result.lists)) {
+      importNote = importSummary(result, pending.skipped);
+      highlight = new Set([...result.added, ...result.updated]);
+    } else {
+      importNote = "Couldn't save: browser storage is full.";
     }
     renderManager();
   }
@@ -2080,21 +2144,27 @@
           ]),
         ]),
       ]),
-      el('div', { className: 'ycp-saved-actions' }, [
-        status,
-        cont,
-        el('button', { type: 'button', text: '✎ Edit', onclick: edit }),
-        el('button', {
-          type: 'button',
-          text: '↺ Start over',
-          onclick: () => {
-            writeLists(restartList(readLists(), l.id, Date.now()));
-            renderManager();
-          },
-        }),
-        el('button', { type: 'button', text: '🗑 Remove', onclick: () => removeOne(l) }),
-      ]),
+      el('div', { className: 'ycp-saved-actions' }, rowActions(l, status, cont, edit)),
     ]);
+  }
+
+  function rowActions(l, status, cont, edit) {
+    if (confirming?.id === l.id && confirming.kind === 'restart') {
+      return confirmControls('Start over? Back to #1, and seen videos are forgotten.', '↺ Start over', () => {
+        writeLists(restartList(readLists(), l.id, Date.now()));
+        renderManager();
+      });
+    }
+    if (confirming?.id === l.id && confirming.kind === 'remove') {
+      return confirmControls('Remove this list?', '🗑 Remove', () => removeOne(l));
+    }
+    return [
+      status,
+      cont,
+      el('button', { type: 'button', text: '✎ Edit', onclick: edit }),
+      el('button', { type: 'button', text: '↺ Start over', onclick: () => ask({ kind: 'restart', id: l.id }) }),
+      el('button', { type: 'button', text: '🗑 Remove', onclick: () => ask({ kind: 'remove', id: l.id }) }),
+    ];
   }
 
   function editRow(l, now) {
@@ -2184,8 +2254,6 @@
   }
 
   function removeAll() {
-    const count = Object.keys(readLists()).length;
-    if (!window.confirm(`Remove all ${count} saved lists? This can't be undone.`)) return;
     finishUndo();
     writeLists({});
     renderManager();
@@ -2216,7 +2284,8 @@
   function onManagerKey(e) {
     if (e.key !== 'Escape' || !managerEl) return;
     e.stopImmediatePropagation();
-    closeManager();
+    if (confirming) cancelQuestion();
+    else closeManager();
   }
 
   // An icon in YouTube's top bar, next to its own buttons, on every page. YouTube redraws those

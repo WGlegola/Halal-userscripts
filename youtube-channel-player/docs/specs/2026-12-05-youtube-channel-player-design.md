@@ -176,3 +176,12 @@ through a GitHub Gist was considered and set aside for now (token handling, merg
     if both are finished with the same selection, what was seen is combined.
   - Anything malformed is skipped and counted; a file that isn't an export is refused.
   - The footer says what happened (`2 added, 1 updated`) and the changed lists are highlighted.
+
+## Addendum — confirm risky actions (2026-12-05)
+
+User's choice: **Start over**, **Remove** and **Import** ask first, inline (no browser pop-up).
+- Row actions turn into `<question> [Cancel] [<action>]` in place; Remove keeps its Undo too.
+- Import reads the file first and asks with what it would do (`Import <file>? 1 to add, 2 to
+  update`); a file that changes nothing just says `Already up to date`.
+- **Remove all** moves from the browser dialog to the same inline footer question (consistency).
+- Esc cancels a pending question before it closes the window. One question at a time.

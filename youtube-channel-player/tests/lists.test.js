@@ -336,3 +336,8 @@ test('importSummary says what an import did', () => {
   assert.equal(core.importSummary({ added: [], updated: [] }, 2), 'Already up to date (2 skipped)');
   assert.equal(core.importSummary({ added: ['a'], updated: [] }, 1), 'Imported: 1 added, 0 updated (1 skipped)');
 });
+
+test('importPrompt asks with what an import would do', () => {
+  assert.equal(core.importPrompt({ added: ['a'], updated: ['b', 'c'] }, 0, 'lists.json'), 'Import lists.json? 1 to add, 2 to update');
+  assert.equal(core.importPrompt({ added: [], updated: ['b'] }, 2, 'x.json'), 'Import x.json? 0 to add, 1 to update (2 skipped)');
+});

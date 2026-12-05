@@ -16,7 +16,7 @@ Playlists play in their own order or reversed. YouTube's autoplay can't pull you
 </p>
 
 **[⬇ Install](https://raw.githubusercontent.com/WGlegola/Halal-userscripts/main/youtube-channel-player/youtube-channel-player.user.js)** ·
-version 0.9.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
+version 0.9.1 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
 ([Tampermonkey](https://www.tampermonkey.net/), [Violentmonkey](https://violentmonkey.github.io/))
 
 Find it useful? Tips are welcome: [☕ Buy me a coffee](https://buymeacoffee.com/wojciechg).
@@ -105,7 +105,7 @@ Lists are shown most recently watched first:
 - **✎ Edit:** changes types and order in place. If the saved video is still in the new
   selection, Continue finds it there.
 - **↺ Start over:** goes back to the first item, and forgets which videos you've seen.
-- **🗑 Remove:** the list goes away, with a few seconds to **Undo**. **Remove all** asks first.
+- **🗑 Remove:** the list goes away, with a few seconds to **Undo**.
 - **⤓ Export:** saves all your lists to a file (`youtube-channel-player-lists-<date>.json`).
 - **⤒ Import:** reads such a file, for example in another browser or after Safari cleared site
   data. It adds and merges, and never removes anything:
@@ -115,6 +115,12 @@ Lists are shown most recently watched first:
   - videos you've seen on finished lists are combined, so nothing old shows up as new.
 
   The window then says what happened (`Imported: 2 added, 1 updated`) and highlights those lists.
+
+**Start over**, **Remove**, **Remove all** and **Import** ask first, right where you clicked:
+`Start over? Back to #1, and seen videos are forgotten.  [Cancel] [↺ Start over]`. Import reads
+the file before asking, so the question says what it would do (`Import lists.json? 2 to add, 1 to
+update`); a file that changes nothing just says `Already up to date`. **Cancel** is selected, so
+Enter never does the risky thing by accident, and **Esc** dismisses the question.
 
 ### 3. While watching
 
