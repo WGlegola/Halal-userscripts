@@ -801,7 +801,11 @@
 
   const LISTS_KEY = 'ycp:lists';
   const readLists = () => readJSON(localStorage, LISTS_KEY) || {};
-  const writeLists = (lists) => writeJSON(localStorage, LISTS_KEY, lists);
+  function writeLists(lists) {
+    const ok = writeJSON(localStorage, LISTS_KEY, lists);
+    if (ok) renderBadge();
+    return ok;
+  }
 
   function migrateOldProgress() {
     let entries;
@@ -863,7 +867,8 @@
     if (!items.length || !stillWanted()) return items.length;
     const ids = items.map((it) => it.id);
     const saved = readLists()[list.id] || list;
-    const index = resume ? resumeIndex(ids, saved.lastId) : 0;
+    const plan = resume ? resumePlan(ids, saved) : { index: 0, newIds: [], catchUp: false };
+    const index = plan.index;
     const queue = {
       listId: list.id,
       source: list.source,
@@ -877,6 +882,7 @@
       index,
       paused: false,
       syncedAt: Date.now(),
+      ...(plan.catchUp ? { newIds: plan.newIds, catchUp: true } : {}),
     };
     // Titles make the list readable but are optional: drop them if storage is too full.
     const withTitles = { ...queue, ...metaFor(ids, items) };
@@ -980,6 +986,11 @@
       background: transparent; }
     #ycp-lists-button:hover { background: var(--ycp-hover); }
     #ycp-lists-button svg { width: 24px; height: 24px; fill: currentColor; }
+    #ycp-lists-button { position: relative; }
+    #ycp-lists-button .ycp-badge { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px;
+      box-sizing: border-box; border-radius: 8px; background: #cc0000; color: #fff; font: 500 11px/16px Roboto, Arial, sans-serif;
+      text-align: center; pointer-events: none; }
+    #ycp-lists-button .ycp-badge[hidden] { display: none; }
     #ycp-manager { position: fixed; inset: 0; z-index: 2300; display: flex; align-items: center; justify-content: center;
       background: rgba(0, 0, 0, .5); font: 400 14px/20px Roboto, Arial, sans-serif; color: var(--ycp-text); }
     #ycp-manager .ycp-dialog { width: min(680px, 92vw); max-height: 82vh; display: flex; flex-direction: column;
@@ -1024,6 +1035,8 @@
     #ycp-manager footer { display: flex; justify-content: flex-end; padding: 12px 20px 16px; }
     #ycp-manager footer:empty { padding: 8px; }
     #ycp-list .ycp-kind-new { color: var(--ycp-new); background: var(--ycp-new-bg); }
+    #ycp-manager .ycp-new-tag { margin-left: 8px; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: 500;
+      color: var(--ycp-new); background: var(--ycp-new-bg); }
   `;
 
   function injectStyles() {
@@ -1237,8 +1250,10 @@
     lastEndedAt = 0;
     await syncNow('end');
     const q = readQueue();
-    if (q && q.index + 1 < q.ids.length) moveTo(q.index + 1);
-    else if (q) finishQueue();
+    if (!q) return;
+    const next = nextIndex(q);
+    if (next < q.ids.length) moveTo(next);
+    else finishQueue();
   }
 
   // ── sync with new uploads ──
@@ -1345,7 +1360,7 @@
     const q = readQueue();
     if (!isTracking(q)) return;
     lastEndedAt = Date.now();
-    moveTo(q.index + 1);
+    moveTo(nextIndex(q));
   }
 
   function onVideoPlaying(e) {
@@ -1381,13 +1396,17 @@
     else if (Date.now() - errorSince >= ERROR_SKIP_MS) {
       errorSince = 0;
       errorSkips++;
-      moveTo(q.index + 1);
+      moveTo(nextIndex(q));
     }
   }
 
   // A move the user asks for re-arms the error skip.
+  // Picking a video that isn't new ends catch-up: from there the list plays straight on.
   function userMove(index) {
     errorSkips = 0;
+    const q = readQueue();
+    const other = q && index !== q.index && index < q.ids.length;
+    if (q?.catchUp && other && !q.newIds?.includes(q.ids[index])) writeQueue({ ...q, catchUp: false });
     moveTo(index);
   }
 
@@ -1539,7 +1558,7 @@
           text: `${q.name || q.channelName} · ${orderLabel(q.order)} · ${q.index + 1} / ${q.ids.length}`,
         }),
         button('◀', 'Previous', () => userMove(q.index - 1), q.index === 0),
-        button('▶', 'Next', () => userMove(q.index + 1)),
+        button('▶', 'Next', () => userMove(nextIndex(q))),
         syncButton,
         listButton,
         savedButton,
@@ -1882,7 +1901,9 @@
         el('div', {}, [
           el('div', { className: 'ycp-saved-title', text: l.lastId ? l.lastTitle || '…' : 'Starts from the beginning' }),
           el('div', { className: 'ycp-bar' }, [fill]),
-          el('div', { className: 'ycp-saved-pos', text: l.total ? `${l.position} / ${l.total}` : '' }),
+          el('div', { className: 'ycp-saved-pos', text: l.total ? `${l.position} / ${l.total}` : '' }, [
+            ...(newLabel(l) ? [el('span', { className: 'ycp-new-tag', text: newLabel(l) })] : []),
+          ]),
         ]),
       ]),
       el('div', { className: 'ycp-saved-actions' }, [
@@ -2034,8 +2055,9 @@
     if (!host) return false;
     if (!host.querySelector('#ycp-lists-button')) {
       const b = el('button', { type: 'button', id: 'ycp-lists-button', title: 'Saved lists', 'aria-label': 'Saved lists', onclick: openManager });
-      b.append(listsIcon());
+      b.append(listsIcon(), el('span', { className: 'ycp-badge', 'aria-hidden': 'true' }));
       host.prepend(b);
+      renderBadge();
     }
     if (!mastheadObserver) {
       mastheadObserver = new MutationObserver(() => {
@@ -2049,6 +2071,57 @@
   onPage(ensureMastheadButton);
   document.addEventListener('keydown', onManagerKey, true);
 
+  // ── new videos on finished lists ──
+
+  function renderBadge() {
+    const b = document.getElementById('ycp-lists-button');
+    if (!b) return;
+    const summary = newSummary(readLists());
+    const badge = b.querySelector('.ycp-badge');
+    badge.textContent = badgeText(summary);
+    badge.hidden = !badge.textContent;
+    b.title = badgeTitle(summary);
+    b.setAttribute('aria-label', b.title);
+  }
+
+  // Checks finished lists one at a time while the tab is in view. The check time is stored before
+  // the request, so other tabs skip that list; a list this tab is playing syncs itself instead.
+  let checkingLists = false;
+
+  async function checkFinishedLists() {
+    if (checkingLists || document.hidden) return;
+    checkingLists = true;
+    const tried = new Set(); // storage may refuse the claim: never loop on one list
+    try {
+      for (;;) {
+        const playing = readQueue()?.listId;
+        const l = sortLists(readLists()).find((x) => !tried.has(x.id) && x.id !== playing && dueForCheck(x, Date.now()));
+        if (!l || document.hidden) break;
+        tried.add(l.id);
+        const lists = readLists();
+        writeLists({ ...lists, [l.id]: { ...lists[l.id], checkedAt: Date.now() } });
+        try {
+          const result = await checkList(l);
+          writeLists(applyCheck(readLists(), l.id, result, Date.now()));
+          if (!editor) renderManager();
+        } catch (err) {
+          log('check failed', l.id, err);
+        }
+      }
+    } finally {
+      checkingLists = false;
+    }
+  }
+
+  window.addEventListener('storage', (e) => {
+    if (e.key !== LISTS_KEY) return;
+    renderBadge();
+    if (!editor) renderManager();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkFinishedLists();
+  });
+
   // ── start ──
 
   function boot() {
@@ -2060,6 +2133,8 @@
     }, 500);
     document.addEventListener('yt-navigate-finish', runPageHandlers);
     runPageHandlers();
+    setTimeout(checkFinishedLists, 5000);
+    setInterval(checkFinishedLists, 60 * 1000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
