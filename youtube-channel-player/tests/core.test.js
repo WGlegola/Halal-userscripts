@@ -224,7 +224,7 @@ const playing = { channelId: 'UC1', channelName: 'Chan', kinds: ['videos'], orde
 test('recordProgress creates a saved list from the playing queue', () => {
   const lists = core.recordProgress({}, playing, 1000);
   assert.deepEqual(lists['UC1:videos:oldest'], {
-    id: 'UC1:videos:oldest', channelId: 'UC1', channelName: 'Chan', kinds: ['videos'], order: 'oldest',
+    id: 'UC1:videos:oldest', source: 'channel', name: 'Chan', channelId: 'UC1', kinds: ['videos'], order: 'oldest',
     lastId: 'b', lastTitle: 'B', position: 2, total: 3, createdAt: 1000, updatedAt: 1000,
   });
 });

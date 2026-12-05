@@ -24,3 +24,12 @@ test('builds full videos and shorts lists in both orders', { skip, timeout: 2400
   const oldest = idsOf(await ycp.loadQueue(VERITASIUM, ['videos'], 'oldest'));
   assert.deepEqual(oldest, [...videos].reverse());
 });
+
+test('reads a real playlist and names channels and playlists', { skip, timeout: 120000 }, async () => {
+  const PL = 'PLkahZjV5wKe8w9GC_n2yyhx6Wj-NKzzeE';
+  assert.deepEqual(await ycp.fetchSourceInfo({ type: 'playlist', playlistId: PL }), { name: 'Computing', owner: 'Veritasium' });
+  assert.deepEqual(await ycp.fetchSourceInfo({ type: 'channel', channelId: VERITASIUM }), { name: 'Veritasium', owner: '' });
+  const forward = idsOf(await ycp.loadPlaylist(PL, 'forward'));
+  assert.ok(forward.length >= 5, `playlist: ${forward.length}`);
+  assert.deepEqual(idsOf(await ycp.loadPlaylist(PL, 'reverse')), [...forward].reverse());
+});

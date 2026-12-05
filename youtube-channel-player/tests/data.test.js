@@ -110,10 +110,12 @@ test('fetchList retries an incomplete continuation page', async () => {
   assert.deepEqual((await ycp.fetchList('UUflaky')).map((it) => it.id), ['a', 'b']);
 });
 
-test('fetchList rejects when a continuation page stays incomplete', async () => {
+// YouTube can hand out a continuation token whose page is empty (seen on a 5-video playlist):
+// once a second request confirms it, that is the end of the list, not an error.
+test('fetchList treats a continuation that stays empty as the end of the list', async () => {
   const calls = fakeFetch((body) => (body.continuation ? { responseContext: {} } : page(['a'], 'T9')));
-  await assert.rejects(ycp.fetchList('UUbad'));
-  assert.equal(calls.length, 4);
+  assert.deepEqual((await ycp.fetchList('UUend')).map((it) => it.id), ['a']);
+  assert.equal(calls.length, 3);
 });
 
 test('fetchList rejects a first page with neither contents nor alerts', async () => {
@@ -195,4 +197,45 @@ test('fetchVideoInfo asks the next endpoint for one video', async () => {
   assert.deepEqual(await ycp.fetchVideoInfo('WbM7GP7QoEM'), { title: 'Scientists Said This Wave Was Impossible', channelName: 'Veritasium' });
   assert.match(calls[0].url, /\/next\?/);
   assert.equal(calls[0].body.videoId, 'WbM7GP7QoEM');
+});
+
+const PLAYLIST = { VLPLx: page(['a', 'b', 'c'], 'P1'), P1: contPage(['d']) };
+
+test('loadPlaylist reads a playlist in its own order or reversed', async () => {
+  fakeFetch(serve(PLAYLIST));
+  assert.deepEqual(ids(await ycp.loadPlaylist('PLx', 'forward')), ['a', 'b', 'c', 'd']);
+  fakeFetch(serve(PLAYLIST));
+  const reversed = await ycp.loadPlaylist('PLx', 'reverse');
+  assert.deepEqual(ids(reversed), ['d', 'c', 'b', 'a']);
+  assert.equal(reversed[0].kind, null);
+});
+
+test('loadSource loads whichever source a saved list has', async () => {
+  fakeFetch(serve(PLAYLIST));
+  assert.deepEqual(ids(await ycp.loadSource({ source: 'playlist', playlistId: 'PLx', order: 'forward' })), ['a', 'b', 'c', 'd']);
+  fakeFetch(serve(CHANNEL));
+  assert.deepEqual(ids(await ycp.loadSource({ source: 'channel', channelId: 'UCx', kinds: ['shorts'], order: 'newest' })), ['b', 'd', 'e']);
+});
+
+test('fetchSourceInfo names a playlist and its owner', async () => {
+  fakeFetch(() => require('./fixtures/playlist-info.json'));
+  assert.deepEqual(await ycp.fetchSourceInfo({ type: 'playlist', playlistId: 'PLkahZjV5wKe8w9GC_n2yyhx6Wj-NKzzeE' }), { name: 'Computing', owner: 'Veritasium' });
+});
+
+test('fetchSourceInfo names a channel from its uploads list', async () => {
+  const calls = fakeFetch(() => ({ contents: {}, metadata: { playlistMetadataRenderer: { title: 'Uploads from Chan' } } }));
+  assert.deepEqual(await ycp.fetchSourceInfo({ type: 'channel', channelId: 'UCx' }), { name: 'Chan', owner: '' });
+  assert.equal(calls[0].body.browseId, 'VLUUx');
+});
+
+test('fetchSourceInfo explains a playlist that cannot be read', async () => {
+  fakeFetch(() => MISSING);
+  await assert.rejects(ycp.fetchSourceInfo({ type: 'playlist', playlistId: 'PLgone' }), (err) => /private|exist/i.test(err.userMessage));
+});
+
+test('fetchSync reloads a playlist in full', async () => {
+  fakeFetch(serve(PLAYLIST));
+  const result = await ycp.fetchSync({ source: 'playlist', playlistId: 'PLx', order: 'forward', ids: ['a'], index: 0 });
+  assert.equal(result.mode, 'full');
+  assert.deepEqual(ids(result.items), ['a', 'b', 'c', 'd']);
 });

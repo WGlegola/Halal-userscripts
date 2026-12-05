@@ -216,26 +216,122 @@
 
   // The saved list for the playing queue, updated to where it is now.
   function recordProgress(lists, queue, now) {
-    const id = listId(queue.channelId, queue.kinds, queue.order);
+    const id = queue.listId || listId(queue.channelId, queue.kinds, queue.order);
     const prev = lists[id] || {};
     const lastId = queue.ids[queue.index];
-    return {
-      ...lists,
-      [id]: {
-        id,
-        channelId: queue.channelId,
-        channelName: queue.channelName || prev.channelName || '',
-        kinds: [...queue.kinds],
-        order: queue.order,
-        lastId,
-        lastTitle: queue.titles?.[queue.index] || (prev.lastId === lastId ? prev.lastTitle : '') || '',
-        position: queue.index + 1,
-        total: queue.ids.length,
-        createdAt: prev.createdAt || now,
-        updatedAt: now,
-      },
+    const source = queue.source || prev.source || 'channel';
+    const entry = {
+      ...prev,
+      id,
+      source,
+      name: queue.name || queue.channelName || prev.name || prev.channelName || '',
+      order: queue.order,
+      lastId,
+      lastTitle: queue.titles?.[queue.index] || (prev.lastId === lastId ? prev.lastTitle : '') || '',
+      position: queue.index + 1,
+      total: queue.ids.length,
+      createdAt: prev.createdAt || now,
+      updatedAt: now,
     };
+    if (source === 'channel') Object.assign(entry, { channelId: queue.channelId, kinds: [...queue.kinds] });
+    else Object.assign(entry, { playlistId: queue.playlistId, owner: queue.owner || prev.owner || '' });
+    return { ...lists, [id]: entry };
   }
+
+  // ── lists of any source (channels, playlists) ──
+
+  const UNPLAYABLE_LIST = "Mixes and private playlists (Watch later, Liked videos) can't be played as lists.";
+
+  // A pasted channel or playlist link (or handle / id) → what to make a list of.
+  function parseSourceUrl(text) {
+    const raw = (text || '').trim();
+    if (!raw) return null;
+    if (/^UC[\w-]{22}$/.test(raw)) return { type: 'channel', ref: { by: 'id', id: raw } };
+    if (/^@[^\s/?#]+$/.test(raw)) return { type: 'channel', ref: { by: 'path', path: '/' + raw } };
+    if (/^(PL|OL)[\w-]{10,}$/.test(raw)) return { type: 'playlist', playlistId: raw };
+    let url;
+    try {
+      url = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+    } catch {
+      return null;
+    }
+    if (!/(^|\.)youtube\.com$|^youtu\.be$/i.test(url.hostname)) return null;
+    const list = url.searchParams.get('list');
+    if (list) return /^(RD|WL$|LL$|LM$)/.test(list) ? { error: UNPLAYABLE_LIST } : { type: 'playlist', playlistId: list };
+    const ref = parseChannelPath(url.pathname);
+    return ref ? { type: 'channel', ref } : null;
+  }
+
+  const newListId = (now, random) => `l${now.toString(36)}${Math.floor(random * 36 ** 4).toString(36)}`;
+
+  // Lists saved before playlists existed are channel lists named after their channel.
+  function normalizeLists(lists) {
+    return Object.fromEntries(
+      Object.entries(lists).map(([id, l]) => [id, { ...l, source: l.source || 'channel', name: l.name || l.channelName || '' }]),
+    );
+  }
+
+  function createList(draft, now, id) {
+    const base = { id, source: draft.source, name: draft.name || '' };
+    const what = draft.source === 'channel'
+      ? { channelId: draft.channelId, kinds: [...draft.kinds] }
+      : { playlistId: draft.playlistId, owner: draft.owner || '' };
+    return { ...base, ...what, order: draft.order, lastId: null, lastTitle: '', position: null, total: null, createdAt: now, updatedAt: now };
+  }
+
+  // New types or order keep the saved video (Continue finds it if it's still in the list); the
+  // position is unknown until the list is loaded again.
+  function editList(lists, id, { kinds, order }, now) {
+    const l = lists[id];
+    const types = kinds && l.source !== 'playlist' ? { kinds: [...kinds] } : {};
+    return { ...lists, [id]: { ...l, ...types, order, position: null, total: null, updatedAt: now } };
+  }
+
+  const sameKinds = (a = [], b = []) => [...a].sort().join() === [...b].sort().join();
+
+  function findDuplicate(lists, draft) {
+    return (
+      Object.values(lists).find((l) => {
+        if ((l.source || 'channel') !== draft.source || l.order !== draft.order) return false;
+        return draft.source === 'channel'
+          ? l.channelId === draft.channelId && sameKinds(l.kinds, draft.kinds)
+          : l.playlistId === draft.playlistId;
+      }) || null
+    );
+  }
+
+  function listsFor(lists, { channelId, playlistId }) {
+    return sortLists(
+      Object.fromEntries(
+        Object.entries(lists).filter(([, l]) => (channelId ? l.channelId === channelId && l.source !== 'playlist' : l.playlistId === playlistId)),
+      ),
+    );
+  }
+
+  const ORDER_NAMES = { oldest: 'Oldest first', newest: 'Newest first', forward: 'Playlist order', reverse: 'Reversed' };
+  const orderLabel = (order) => ORDER_NAMES[order] || '';
+
+  function selectionLabel(l) {
+    return `${l.source === 'playlist' ? 'Playlist' : kindsLabel(l.kinds || [])} · ${orderLabel(l.order)}`;
+  }
+
+  function buildPlaylistQueue(items, order) {
+    const seen = new Set();
+    const queue = [];
+    for (const it of items) {
+      if (!it.playable || seen.has(it.id)) continue;
+      seen.add(it.id);
+      queue.push({ ...it, kind: null });
+    }
+    return order === 'reverse' ? queue.reverse() : queue;
+  }
+
+  function parsePlaylistInfo(json) {
+    const owner = findKey(json?.header, 'avatarStackViewModel')?.text?.content || '';
+    return { title: json?.metadata?.playlistMetadataRenderer?.title || '', owner: owner.replace(/^by\s+/i, '') };
+  }
+
+  const channelNameFromUploads = (title) => title.replace(/^Uploads from\s+/i, '');
 
   // Older versions kept only `ycp:progress:<list id>` = last video id. Lists already saved win.
   function migrateProgress(lists, entries) {
@@ -398,7 +494,13 @@
     const usedTokens = new Set();
     let request = { browseId: 'VL' + playlistId };
     for (let pages = 0; pages < MAX_PAGES; pages++) {
-      const json = await innertube('browse', request, request.continuation ? isContinuationPage : isFirstPage);
+      let json = await innertube('browse', request, request.continuation ? undefined : isFirstPage);
+      // An empty continuation page can be a glitch or YouTube's way of ending a list (it hands out
+      // a token even for a 5-video playlist): ask once more, and if it's still empty, it's the end.
+      if (request.continuation && !isContinuationPage(json)) {
+        json = await innertube('browse', request);
+        if (!isContinuationPage(json)) return items;
+      }
       const { items: pageItems, continuation } = extractPlaylistPage(json);
       items.push(...pageItems);
       if (onProgress) onProgress(items.length);
@@ -437,8 +539,37 @@
     return { items: buildQueue(byList, kinds, 'newest'), hasMore: !!pages[0].continuation };
   }
 
+  async function loadPlaylist(playlistId, order, onProgress) {
+    return buildPlaylistQueue(await fetchList(playlistId, onProgress), order);
+  }
+
+  // A saved list's items, in its order: a channel's uploads or a playlist.
+  function loadSource(list, onProgress) {
+    return list.source === 'playlist'
+      ? loadPlaylist(list.playlistId, list.order, onProgress)
+      : loadQueue(list.channelId, list.kinds, list.order, onProgress);
+  }
+
+  // The name to show for a new list: a playlist's title and owner, or a channel's name (from the
+  // title of its uploads list, "Uploads from X" — one small request either way).
+  async function fetchSourceInfo(source) {
+    const playlistId = source.type === 'playlist' ? source.playlistId : playlistIdFor(source.channelId, 'all');
+    const json = await innertube('browse', { browseId: 'VL' + playlistId }, isFirstPage);
+    if (json.alerts && !json.metadata) {
+      const err = new Error(`${playlistId}: not readable`);
+      err.userMessage = "This playlist doesn't exist or is private.";
+      throw err;
+    }
+    const { title, owner } = parsePlaylistInfo(json);
+    return source.type === 'playlist' ? { name: title, owner } : { name: channelNameFromUploads(title), owner: '' };
+  }
+
   // What a sync should apply: the first pages, or the whole list when they don't reach the queue.
+  // Playlists change anywhere (not just at the top), so they are always reloaded in full.
   async function fetchSync(queue) {
+    if (queue.source === 'playlist') {
+      return { mode: 'full', items: await loadPlaylist(queue.playlistId, queue.order) };
+    }
     const { items, hasMore } = await loadNewest(queue.channelId, queue.kinds);
     if (needsFullSync(queue, items, hasMore)) {
       return { mode: 'full', items: await loadQueue(queue.channelId, queue.kinds, queue.order) };
@@ -469,6 +600,9 @@
       fetchList,
       fetchSync,
       fetchVideoInfo,
+      loadPlaylist,
+      loadSource,
+      fetchSourceInfo,
       loadQueue,
       resolveChannelId,
       parseChannelPath,
@@ -487,6 +621,18 @@
       kindsLabel,
       relativeTime,
       parseVideoInfo,
+      parseSourceUrl,
+      newListId,
+      normalizeLists,
+      createList,
+      editList,
+      findDuplicate,
+      listsFor,
+      orderLabel,
+      selectionLabel,
+      buildPlaylistQueue,
+      parsePlaylistInfo,
+      channelNameFromUploads,
       resumeIndex,
       isSkippableStatus,
       shouldCountError,
