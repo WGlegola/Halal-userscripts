@@ -19,6 +19,8 @@ Playlists play in their own order or reversed. YouTube's autoplay can't pull you
 version 0.8.0 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
 ([Tampermonkey](https://www.tampermonkey.net/), [Violentmonkey](https://violentmonkey.github.io/))
 
+Find it useful? Tips are welcome: [☕ Buy me a coffee](https://buymeacoffee.com/wojciechg).
+
 ## Features
 
 - **Saved lists of channels and playlists:** each list remembers your position. Continue, edit,
