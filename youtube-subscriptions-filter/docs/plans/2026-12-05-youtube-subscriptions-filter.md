@@ -1,7 +1,5 @@
 # YouTube Subscriptions Filter Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** a second userscript that tidies YouTube's Subscriptions feed:
 - hides Shorts and Most relevant,
 - sets how many videos go in a row,
@@ -16,7 +14,7 @@
   button.
 
 **Tech Stack:** plain JavaScript userscript (Safari Userscripts, Tampermonkey, Violentmonkey),
-`node:test` on Node 24, Playwright MCP for live checks. No dependencies, no build.
+`node:test` on Node 24, Playwright for live checks. No dependencies, no build.
 
 **Spec:** `youtube-subscriptions-filter/docs/specs/2026-12-05-youtube-subscriptions-filter-design.md`
 
@@ -49,16 +47,16 @@
 - **Privacy:** the repo is public. No committed file (tests, fixtures, screenshots, docs) may hold
   the user's channel names, handles, video titles or watch history.
   - Live-check helpers print counts and booleans only.
-  - The cookie file `.playwright-mcp/yt-cookies.json` is git-ignored and gets deleted at the end.
+  - The cookie file `yt-cookies.json` in the git-ignored helper folder is git-ignored and gets deleted at the end.
 - **Commits:** minimal messages, no attribution lines, email `wglegola@gmail.com` (already set).
   - Commit locally after each task. Push only after the user answers "y" to "push?".
   - `git commit` needs `dangerouslyDisableSandbox` here.
 
 ## Live-check setup (used by Tasks 5–10)
 
-Each helper in `.playwright-mcp/ysf-*.js` (git-ignored) is an `async (page) => {…}` file run with
-`browser_run_code_unsafe` and `filename`. Each one starts with the same lines:
-1. Load cookies from `.playwright-mcp/yt-cookies.json`:
+Each helper `ysf-*.js` (in a git-ignored helper folder) is an `async (page) => {…}` Playwright
+script. Each one starts with the same lines:
+1. Load cookies from `yt-cookies.json` in the git-ignored helper folder:
    - open a blank page and `setContent('<input type="file" id="f">')`,
    - `setInputFiles('#f', path)`,
    - read it with `files[0].text()`,
@@ -67,7 +65,7 @@ Each helper in `.playwright-mcp/ysf-*.js` (git-ignored) is an `async (page) => {
 3. Viewport 1440×900. `page.goto('https://www.youtube.com/feed/subscriptions')`. Click
    "Reject all" if the consent page shows.
 
-Init scripts are cached, so call `browser_close` before every run after a code change. Helpers
+Init scripts are cached, so restart the browser before every run after a code change. Helpers
 return counts and booleans, never titles or channel names. If the cookies have expired (the page
 shows "Sign in to see updates"), stop and ask the user. They'd need to rerun the cookie
 extraction, which needs a Keychain Allow.
@@ -394,7 +392,7 @@ test('sapisidHash formats YouTube’s auth header', async () => {
 
 **Files:**
 - Modify: `youtube-subscriptions-filter.user.js` (browser part)
-- Create (git-ignored): `.playwright-mcp/ysf-markers.js`, `.playwright-mcp/ysf-cards.js`
+- Create (git-ignored): `ysf-markers.js`, `ysf-cards.js`
 
 **Interfaces:**
 - Consumes: `cardHidden`, `parseDuration`, `handleFromHref`, `clean*`, `DEFAULT_SETTINGS`.
@@ -416,7 +414,7 @@ test('sapisidHash formats YouTube’s auth header', async () => {
   - In those cards it lists the `badge-shape` classes, the metadata text and the `aria-label`s.
   - Expected: a class or attribute for each that doesn't depend on the display language, recorded
     in a code comment next to `readCard`.
-  - If one can't be found, write a ruling in the ledger and fall back to badge text in English,
+  - If one can't be found, note the decision and fall back to badge text in English,
     which costs only non-English UIs.
 - [ ] **Step 2: Implement `readCard(item)`** on `ytd-rich-item-renderer`. The selectors are from the
   spec's "page as it is" section:
@@ -472,7 +470,7 @@ test('sapisidHash formats YouTube’s auth header', async () => {
 
 ### Task 6: Browser: the bar, switching filters, loading more
 
-**Files:** Modify `youtube-subscriptions-filter.user.js`; Create (git-ignored) `.playwright-mcp/ysf-bar.js`
+**Files:** Modify `youtube-subscriptions-filter.user.js`; Create (git-ignored) `ysf-bar.js`
 
 **Interfaces:**
 - Consumes: Task 5's `state`, `saveState`, `applyAll`, `gridEl`, `onSubscriptions`.
@@ -523,7 +521,7 @@ test('sapisidHash formats YouTube’s auth header', async () => {
 
 ### Task 7: Browser: settings window (Show, videos per row, muted, filter list)
 
-**Files:** Modify `youtube-subscriptions-filter.user.js`; Create (git-ignored) `.playwright-mcp/ysf-window.js`
+**Files:** Modify `youtube-subscriptions-filter.user.js`; Create (git-ignored) `ysf-window.js`
 
 **Interfaces:**
 - Consumes: `state`, `saveState`, `renderBar`, `youtubeCount`, `stepPerRow`, `filterSummary`.
@@ -557,13 +555,13 @@ test('sapisidHash formats YouTube’s auth header', async () => {
   - Unmute brings that channel's cards back
   - Remove → Cancel keeps the filter; Remove → Remove deletes it, and the bar loses its button
   - Esc with a question pending closes the question, not the window; Esc again closes the window
-  - screenshots of the window, light and dark, saved to `.playwright-mcp/` and viewed with Read
+  - screenshots of the window, light and dark, saved to the helper folder and checked by eye
     for layout
 - [ ] **Step 3: Commit** `git commit -am "subscriptions filter: settings window"`
 
 ### Task 8: Browser: filter editor and channel picker
 
-**Files:** Modify `youtube-subscriptions-filter.user.js`; Create (git-ignored) `.playwright-mcp/ysf-editor.js`
+**Files:** Modify `youtube-subscriptions-filter.user.js`; Create (git-ignored) `ysf-editor.js`
 
 **Interfaces:**
 - Consumes: `loadSubscriptions`, `sapisidHash`, `draftFrom`, `filterFromDraft`, `newFilterId`,
@@ -604,7 +602,7 @@ test('sapisidHash formats YouTube’s auth header', async () => {
 
 ### Task 9: Browser: Mute on hover and Undo
 
-**Files:** Modify `youtube-subscriptions-filter.user.js`; Create (git-ignored) `.playwright-mcp/ysf-mute.js`
+**Files:** Modify `youtube-subscriptions-filter.user.js`; Create (git-ignored) `ysf-mute.js`
 
 **Interfaces:**
 - Consumes: `readCard`, `state.muted`, `saveState`, `renderWindow`.
@@ -633,7 +631,7 @@ test('sapisidHash formats YouTube’s auth header', async () => {
 **Files:**
 - Create: `youtube-subscriptions-filter/README.md`, `youtube-subscriptions-filter/screenshots/*.png`
 - Modify: root `README.md`
-- Create (git-ignored): `.playwright-mcp/ysf-shots.js`
+- Create (git-ignored): `ysf-shots.js`
 
 - [ ] **Step 1: Write the README.**
   - **Structure:** like the Channel Player's.
@@ -662,7 +660,7 @@ test('sapisidHash formats YouTube’s auth header', async () => {
   - **Search the repo:**
     `git grep -i -F -f "$TMPDIR/ysf-private.txt" -- youtube-subscriptions-filter README.md`
     should print nothing.
-  - **Check the images:** view every PNG with Read and confirm only public videos and channels
+  - **Check the images:** look at every PNG and confirm only public videos and channels
     appear.
   - Then delete `$TMPDIR/ysf-private.txt`.
 - [ ] **Step 4: Root README:** add a bullet after the Channel Player's, keeping its style.
@@ -670,9 +668,8 @@ test('sapisidHash formats YouTube’s auth header', async () => {
   `git add youtube-subscriptions-filter README.md && git commit -m "subscriptions filter: readme, screenshots"`
 
 ### Finish
-- [ ] **Final review:** a fresh reviewer on the most capable model reviews the whole branch
-  diff from `8b39dc4` (see the executing skill). Fix Critical and Important findings with TDD;
-  minor ones go to the ledger.
-- [ ] **Cleanup:** delete `.playwright-mcp/yt-cookies.json` and close the browser.
+- [ ] **Final review:** a fresh reviewer reviews the whole branch diff from `8b39dc4`. Fix Critical and Important findings with TDD;
+  minor ones are noted for later.
+- [ ] **Cleanup:** delete `yt-cookies.json` in the git-ignored helper folder and close the browser.
 - [ ] **Push:** ask the user "push?" and push only after "y". Then check that the raw `.meta.js`
   shows 0.1.0; the CDN may lag up to 5 minutes.
