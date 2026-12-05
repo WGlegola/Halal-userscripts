@@ -9,7 +9,11 @@
 - press **▶ Play** — the script plays through everything you selected, in that order
 
 While a queue is playing, a small panel at the bottom left of the watch page shows the
-channel, the order and your position (`37 / 412`), with ◀ previous, ▶ next and ■ stop.
+channel, the order and your position (`37 / 412`), with ◀ previous, ▶ next, ☰ list and ■ stop.
+
+**☰ List** opens the whole queue above the panel — thumbnail, title and length per video,
+earlier ones dimmed, the current one highlighted and kept in view. Click a row to jump to it;
+☰ again or Esc closes it. It stays open across videos until you close it.
 
 ### Install
 

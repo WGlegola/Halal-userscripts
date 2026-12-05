@@ -403,13 +403,29 @@
     #ycp-panel button:disabled, #ycp-mini button:disabled { opacity: .45; cursor: default; }
     #ycp-panel button[hidden] { display: none; }
     #ycp-panel .ycp-status { font-weight: 400; color: var(--yt-spec-text-secondary, #606060); }
-    #ycp-mini { position: fixed; left: 16px; bottom: 16px; z-index: 2100; display: flex; align-items: center;
-      gap: 6px; padding: 8px 10px; border-radius: 12px; font: 500 13px/18px Roboto, Arial, sans-serif;
+    #ycp-mini { position: fixed; left: 16px; bottom: 16px; z-index: 2100; display: flex; flex-direction: column;
+      gap: 8px; padding: 8px 10px; border-radius: 12px; font: 500 13px/18px Roboto, Arial, sans-serif;
       color: var(--yt-spec-text-primary, #0f0f0f); background: var(--yt-spec-base-background, #fff);
       box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
     #ycp-mini .ycp-info { margin-right: 4px; }
     #ycp-mini button { padding: 4px 10px; }
     #ycp-mini .ycp-note { font-weight: 400; color: var(--yt-spec-text-secondary, #606060); }
+    #ycp-mini .ycp-controls { display: flex; align-items: center; gap: 6px; }
+    #ycp-list { position: relative; display: flex; flex-direction: column; gap: 2px; width: min(420px, 90vw);
+      max-height: min(60vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
+    #ycp-list[hidden] { display: none; }
+    #ycp-mini .ycp-row { display: grid; grid-template-columns: 40px 96px 1fr auto; align-items: center; gap: 8px;
+      padding: 4px 6px; text-align: left; font-weight: 400; background: transparent; }
+    #ycp-mini .ycp-row:hover { background: var(--yt-spec-10-percent-layer, rgba(0, 0, 0, .1)); }
+    #ycp-mini .ycp-row.ycp-current { background: var(--yt-spec-badge-chip-background, rgba(0, 0, 0, .05)); font-weight: 500; }
+    #ycp-mini .ycp-row.ycp-done { opacity: .55; }
+    #ycp-list .ycp-num { text-align: right; font-size: 12px; color: var(--yt-spec-text-secondary, #606060); }
+    #ycp-list .ycp-current .ycp-num { color: var(--yt-spec-text-primary, #0f0f0f); }
+    #ycp-list .ycp-current .ycp-num::before { content: '▶ '; }
+    #ycp-list img { width: 96px; height: 54px; object-fit: cover; border-radius: 6px;
+      background: var(--yt-spec-10-percent-layer, rgba(0, 0, 0, .1)); }
+    #ycp-list .ycp-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    #ycp-list .ycp-dur { font-size: 12px; color: var(--yt-spec-text-secondary, #606060); }
   `;
 
   function injectStyles() {
@@ -683,6 +699,86 @@
     }
   }
 
+  // A move the user asks for re-arms the error skip.
+  function userMove(index) {
+    errorSkips = 0;
+    moveTo(index);
+  }
+
+  // ── queue list ──
+
+  const LIST_OPEN_KEY = 'ycp:list-open';
+  let listEl = null;
+  let listKey = null;
+  let listRows = [];
+  let listIndex = -1;
+
+  const isListOpen = () => sessionStorage.getItem(LIST_OPEN_KEY) === '1';
+
+  function setListOpen(open) {
+    try {
+      if (open) sessionStorage.setItem(LIST_OPEN_KEY, '1');
+      else sessionStorage.removeItem(LIST_OPEN_KEY);
+    } catch (err) {
+      log(err);
+    }
+    renderMini();
+  }
+
+  function buildListRows(q) {
+    const fragment = document.createDocumentFragment();
+    listRows = q.ids.map((id, i) => {
+      const title = q.titles?.[i] || `Video #${i + 1}`;
+      const row = el('button', { type: 'button', className: 'ycp-row', title, onclick: () => userMove(i) }, [
+        el('span', { className: 'ycp-num', text: String(i + 1) }),
+        // loading must be set before src, or the image starts loading at once.
+        el('img', { loading: 'lazy', alt: '', width: '96', height: '54', src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` }),
+        el('span', { className: 'ycp-title', text: title }),
+        el('span', { className: 'ycp-dur', text: q.durations?.[i] || '' }),
+      ]);
+      fragment.append(row);
+      return row;
+    });
+    listEl.replaceChildren(fragment);
+  }
+
+  function renderList(q) {
+    if (!q || !isListOpen()) {
+      if (listEl) listEl.hidden = true;
+      return;
+    }
+    const key = [q.channelId, q.order, q.kinds.join('+'), q.ids.length, q.ids[0]].join('|');
+    if (!listEl) listEl = el('div', { id: 'ycp-list', role: 'list', 'aria-label': 'Queue' });
+    const opening = listEl.hidden || !listEl.isConnected;
+    if (key !== listKey) {
+      buildListRows(q);
+      listKey = key;
+      listIndex = -1;
+    }
+    if (listEl.parentNode !== mini) mini.prepend(listEl);
+    listEl.hidden = false;
+    if (q.index !== listIndex) {
+      listRows.forEach((row, i) => {
+        row.className = 'ycp-row' + (i < q.index ? ' ycp-done' : i === q.index ? ' ycp-current' : '');
+        if (i === q.index) row.setAttribute('aria-current', 'true');
+        else row.removeAttribute('aria-current');
+      });
+    }
+    if (opening || q.index !== listIndex) {
+      // Scroll only the list (never scrollIntoView, which can move the page).
+      const row = listRows[q.index];
+      if (row) listEl.scrollTop = row.offsetTop - listEl.clientHeight / 2 + row.offsetHeight / 2;
+    }
+    listIndex = q.index;
+  }
+
+  function onListKey(e) {
+    if (e.key !== 'Escape' || !isListOpen() || !listEl || listEl.hidden) return;
+    if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
+    e.stopPropagation();
+    setListOpen(false);
+  }
+
   function renderMini() {
     const q = readQueue();
     const finished = !q && Date.now() < finishedUntil;
@@ -692,47 +788,52 @@
       return;
     }
     if (!mini) {
-      mini = el('div', { id: 'ycp-mini', role: 'region', 'aria-label': 'Channel queue' });
+      mini = el('div', { id: 'ycp-mini', role: 'region', 'aria-label': 'Channel queue' }, [
+        el('div', { className: 'ycp-controls' }),
+      ]);
       document.body.append(mini);
     }
+    const controls = mini.querySelector('.ycp-controls');
     const button = (text, title, onclick, disabled = false) => {
       const b = el('button', { type: 'button', text, title, 'aria-label': title, onclick });
       b.disabled = disabled;
       return b;
     };
-    // A move the user asks for re-arms the error skip.
-    const userMove = (index) => {
-      errorSkips = 0;
-      moveTo(index);
-    };
     const stop = button('■', 'Stop queue', stopQueue);
+    const open = isListOpen();
+    const listButton = button('☰', open ? 'Hide list' : 'Show list', () => setListOpen(!open));
+    listButton.setAttribute('aria-expanded', String(open));
     if (finished) {
-      mini.replaceChildren(el('span', { className: 'ycp-info', text: 'Queue finished' }));
+      controls.replaceChildren(el('span', { className: 'ycp-info', text: 'Queue finished' }));
     } else if (q.paused) {
-      mini.replaceChildren(
+      controls.replaceChildren(
         el('span', { className: 'ycp-info', text: 'Queue paused' }),
         button(`Back to #${q.index + 1}`, `Back to #${q.index + 1}`, () => userMove(q.index)),
+        listButton,
         stop,
       );
     } else {
-      mini.replaceChildren(
+      controls.replaceChildren(
         el('span', {
           className: 'ycp-info',
           text: `${q.channelName} · ${ORDER_LABEL[q.order]} · ${q.index + 1} / ${q.ids.length}`,
         }),
         button('◀', 'Previous', () => userMove(q.index - 1), q.index === 0),
         button('▶', 'Next', () => userMove(q.index + 1)),
+        listButton,
         stop,
       );
       if (stalled) {
-        mini.append(el('span', { className: 'ycp-note', text: `Stopped after ${MAX_ERROR_SKIPS} unplayable videos — ▶ to go on` }));
+        controls.append(el('span', { className: 'ycp-note', text: `Stopped after ${MAX_ERROR_SKIPS} unplayable videos — ▶ to go on` }));
       }
     }
+    renderList(q);
   }
 
   onPage(syncWatch);
   document.addEventListener('ended', onVideoEnded, true);
   document.addEventListener('playing', onVideoPlaying, true);
+  document.addEventListener('keydown', onListKey, true);
   setInterval(checkPlayerError, 1000);
 
   // ── start ──
