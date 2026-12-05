@@ -18,10 +18,13 @@ earlier ones dimmed, the current one highlighted and kept in view. Click a row t
 
 ### Install
 
-1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or
-   [Violentmonkey](https://violentmonkey.github.io/).
-2. Create a new script and paste the contents of `youtube-channel-player.user.js`
-   (or open the raw file URL so the manager offers to install it).
+- **Safari ([Userscripts](https://github.com/quoid/userscripts)):** in the Userscripts page click
+  **+ → New Remote** and paste
+  `https://raw.githubusercontent.com/WGlegola/Halal-userscripts/main/youtube-channel-player.user.js`.
+  Userscripts then checks for new versions itself (shown in its popup) and the editor's
+  update button pulls them.
+- **Tampermonkey / Violentmonkey:** open the same URL; the manager offers to install it and
+  keeps it updated.
 
 ### How it behaves
 
@@ -56,3 +59,8 @@ YCP_LIVE=1 node --test tests/live.test.js    # also checks against live YouTube
 ```
 
 Behind an HTTP proxy, add `NODE_USE_ENV_PROXY=1` to the live run.
+
+### Releasing
+
+Bump `@version` in the script header and copy the header into `youtube-channel-player.meta.js`
+(the file Userscripts polls) — `node --test` fails if the two differ.
