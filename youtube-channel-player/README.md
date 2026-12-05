@@ -16,7 +16,7 @@ Playlists play in their own order or reversed. YouTube's autoplay can't pull you
 </p>
 
 **[⬇ Install](https://raw.githubusercontent.com/WGlegola/Halal-userscripts/main/youtube-channel-player/youtube-channel-player.user.js)** ·
-version 0.9.1 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
+version 0.9.2 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
 ([Tampermonkey](https://www.tampermonkey.net/), [Violentmonkey](https://violentmonkey.github.io/))
 
 Find it useful? Tips are welcome: [☕ Buy me a coffee](https://buymeacoffee.com/wojciechg).

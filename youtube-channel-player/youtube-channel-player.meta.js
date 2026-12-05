@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Channel Player
 // @namespace    halal-userscripts
-// @version      0.9.1
+// @version      0.9.2
 // @description  Play a channel's videos, shorts and lives in order — newest or oldest first.
 // @match        https://www.youtube.com/*
 // @grant        none

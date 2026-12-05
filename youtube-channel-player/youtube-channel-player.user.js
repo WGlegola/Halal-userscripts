@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Channel Player
 // @namespace    halal-userscripts
-// @version      0.9.1
+// @version      0.9.2
 // @description  Play a channel's videos, shorts and lives in order — newest or oldest first.
 // @match        https://www.youtube.com/*
 // @grant        none
@@ -1017,7 +1017,10 @@
     const withTitles = { ...queue, ...metaFor(ids, items) };
     if (!writeQueue(withTitles)) writeQueue(queue);
     saveProgress(withTitles);
-    goToVideo(ids[index]);
+    // Resuming on the video that's already playing: YouTube may ignore a navigation to it, which
+    // would leave the panel showing the old queue (e.g. without newly added lives). Redraw it here.
+    if (currentVideoId() === ids[index]) renderMini();
+    else goToVideo(ids[index]);
     return items.length;
   }
 
