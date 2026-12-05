@@ -83,4 +83,74 @@
   // ───────────────────────── browser ─────────────────────────
 
   if (window.top !== window) return;
+
+  const log = (...args) => console.warn('[tab-labels]', ...args);
+  // The rules live in the script's own storage (GM), shared by every site it runs on and kept
+  // across updates. Safari's Userscripts provides GM only in the content world (@inject-into).
+  const storage = typeof GM !== 'undefined' && GM?.getValue ? GM : null;
+  const state = { rules: [], prefix: '' };
+
+  async function loadRules() {
+    try {
+      state.rules = cleanRules(await storage.getValue('rules', []));
+    } catch (err) {
+      log('reading rules failed', err);
+    }
+  }
+
+  let saveTimer = 0;
+
+  function saveRules() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => storage.setValue('rules', state.rules).catch((err) => log('saving rules failed', err)), 300);
+  }
+
+  const currentMatch = () => findRule(state.rules, withoutMarker(location.href));
+
+  // Writes the title only when it differs, so the observer's next call (caused by this write)
+  // changes nothing: the script never fights the site in a loop.
+  function applyLabel() {
+    const next = labelTitle(document.title, state.prefix, currentMatch()?.rule.name ?? null);
+    state.prefix = next.prefix;
+    if (document.title !== next.title) document.title = next.title;
+  }
+
+  function el(tag, props = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'className') node.className = v;
+      else if (k === 'text') node.textContent = v;
+      else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v);
+    }
+    for (const child of children) node.append(child);
+    return node;
+  }
+
+  // ── start ──
+
+  if (!storage) {
+    log('GM storage is not available; grant GM.getValue / GM.setValue.');
+    return;
+  }
+
+  // Managers may inject before <head> exists; everything below needs the page.
+  const whenReady = (fn) => (document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', fn, { once: true }) : fn());
+
+  loadRules().then(() => whenReady(() => {
+    applyLabel();
+    // Teams and Chat retitle the tab often (unread counts, another conversation).
+    new MutationObserver(applyLabel).observe(document.head, { childList: true, subtree: true, characterData: true });
+    // In-app navigation changes the address without a title change at times.
+    let lastHref = location.href;
+    setInterval(() => {
+      if (location.href === lastHref) return;
+      lastHref = location.href;
+      applyLabel();
+    }, 1000);
+    // Rules edited in another tab arrive when this one is shown again.
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) loadRules().then(applyLabel);
+    });
+  }));
 })();
