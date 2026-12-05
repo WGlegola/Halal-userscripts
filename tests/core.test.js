@@ -34,15 +34,15 @@ test('playlistIdFor builds auto-playlist ids from the channel id', () => {
   assert.equal(core.playlistIdFor(id, 'lives'), 'UULVHnyfMqiRRG1u-2MsSQLbXA');
 });
 
-test('planFetch picks base, subtract and keep lists for every selection', () => {
+test('planFetch fetches one list for videos-only or lives-only, else all three to tell types apart', () => {
   const cases = [
-    [['videos'], { base: 'videos', subtract: [], keep: [] }],
-    [['lives'], { base: 'lives', subtract: [], keep: [] }],
-    [['videos', 'shorts', 'lives'], { base: 'all', subtract: [], keep: [] }],
-    [['shorts'], { base: 'all', subtract: ['videos', 'lives'], keep: [] }],
-    [['videos', 'shorts'], { base: 'all', subtract: ['lives'], keep: [] }],
-    [['lives', 'shorts'], { base: 'all', subtract: ['videos'], keep: [] }],
-    [['videos', 'lives'], { base: 'all', subtract: [], keep: ['videos', 'lives'] }],
+    [['videos'], ['videos']],
+    [['lives'], ['lives']],
+    [['shorts'], ['all', 'videos', 'lives']],
+    [['videos', 'shorts'], ['all', 'videos', 'lives']],
+    [['lives', 'shorts'], ['all', 'videos', 'lives']],
+    [['videos', 'lives'], ['all', 'videos', 'lives']],
+    [['videos', 'shorts', 'lives'], ['all', 'videos', 'lives']],
   ];
   for (const [kinds, expected] of cases) {
     assert.deepEqual(core.planFetch(kinds), expected, kinds.join('+'));
@@ -56,27 +56,40 @@ test('planFetch returns null when nothing is selected', () => {
 
 const item = (id, playable = true) => ({ id, playable, title: 'T' + id, duration: null });
 const idsOf = (items) => items.map((it) => it.id);
-const [a, b, c, d, e] = [item('a'), item('b', false), item('c'), item('d'), item('e')];
+// Uploads a…f: a, c videos; d a past stream; b, e shorts; f an unplayable short.
+const [a, b, c, d, e, f] = [item('a'), item('b'), item('c'), item('d'), item('e'), item('f', false)];
+const channel = { all: [a, b, c, d, e, f], videos: [a, c], lives: [d] };
 
-test('buildQueue drops unplayable and subtracted items, keeping order', () => {
-  assert.deepEqual(idsOf(core.buildQueue([a, b, c, d, e], [[c]], [], 'newest')), ['a', 'd', 'e']);
+test('buildQueue keeps only the selected types, in upload order', () => {
+  assert.deepEqual(idsOf(core.buildQueue(channel, ['shorts'], 'newest')), ['b', 'e']);
+  assert.deepEqual(idsOf(core.buildQueue(channel, ['videos', 'lives'], 'newest')), ['a', 'c', 'd']);
+  assert.deepEqual(idsOf(core.buildQueue(channel, ['videos', 'shorts', 'lives'], 'newest')), ['a', 'b', 'c', 'd', 'e']);
 });
 
 test('buildQueue reverses for oldest first', () => {
-  assert.deepEqual(idsOf(core.buildQueue([a, b, c, d, e], [[c]], [], 'oldest')), ['e', 'd', 'a']);
+  assert.deepEqual(idsOf(core.buildQueue(channel, ['shorts'], 'oldest')), ['e', 'b']);
 });
 
-test('buildQueue keeps only items present in keep lists', () => {
-  assert.deepEqual(idsOf(core.buildQueue([a, c, d, e], [], [[a], [e]], 'newest')), ['a', 'e']);
+test('buildQueue tags each item as video, short or live', () => {
+  const kinds = core.buildQueue(channel, ['videos', 'shorts', 'lives'], 'newest').map((it) => it.kind);
+  assert.deepEqual(kinds, ['video', 'short', 'video', 'live', 'short']);
+  assert.deepEqual(core.buildQueue({ videos: [a, c] }, ['videos'], 'newest').map((it) => it.kind), ['video', 'video']);
+  assert.deepEqual(core.buildQueue({ lives: [d] }, ['lives'], 'newest').map((it) => it.kind), ['live']);
 });
 
-test('buildQueue returns the items themselves, titles included', () => {
-  const [first] = core.buildQueue([a, c], [], [], 'newest');
-  assert.deepEqual(first, { id: 'a', playable: true, title: 'Ta', duration: null });
+test('buildQueue keeps titles and drops duplicates', () => {
+  const queue = core.buildQueue({ videos: [a, a, c] }, ['videos'], 'newest');
+  assert.deepEqual(idsOf(queue), ['a', 'c']);
+  assert.deepEqual(queue[0], { id: 'a', playable: true, title: 'Ta', duration: null, kind: 'video' });
 });
 
-test('buildQueue removes duplicates', () => {
-  assert.deepEqual(idsOf(core.buildQueue([a, a, c], [], [], 'newest')), ['a', 'c']);
+test('metaFor lines titles, durations and types up with queue ids', () => {
+  const items = [{ id: 'a', title: 'A', duration: '1:00', kind: 'video' }, { id: 'b', title: 'B', duration: null, kind: 'short' }];
+  assert.deepEqual(core.metaFor(['b', 'zz', 'a'], items), {
+    titles: ['B', '', 'A'],
+    durations: [null, null, '1:00'],
+    types: ['short', null, 'video'],
+  });
 });
 
 test('progressKey is stable regardless of kind order', () => {

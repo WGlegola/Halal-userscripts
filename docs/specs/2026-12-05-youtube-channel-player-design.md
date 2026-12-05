@@ -79,3 +79,12 @@ leaving the watch page.
   are stored with the queue. Queues saved before this change show "Video #N".
 - Thumbnails load lazily (`i.ytimg.com/vi/<id>/mqdefault.jpg`); thousands of rows are fine.
 - Placement rejected: YouTube's right-hand sidebar (more fragile DOM, not what was asked).
+
+## Addendum — type tags, titles, theme (2026-12-05)
+
+- Each list row carries a **Video / Short / Live** tag. Mixed selections read all uploads plus
+  the videos and lives lists (in parallel) and tag by membership; the rest are Shorts.
+- A stored queue missing titles or tags (older version, or storage full) is re-read once when
+  the list renders and filled in.
+- Panels use their own light/dark palette keyed on YouTube's `html[dark]`; YouTube's
+  `--yt-spec-*` variables are no longer defined (checked 2026-12-05).

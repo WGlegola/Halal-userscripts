@@ -77,6 +77,12 @@ test('loadQueue keeps videos and lives in upload order', async () => {
   assert.deepEqual(ids(await ycp.loadQueue('UCx', ['videos', 'lives'], 'newest')), ['a', 'c']);
 });
 
+test('loadQueue tags types', async () => {
+  fakeFetch(serve(CHANNEL));
+  const items = await ycp.loadQueue('UCx', ['videos', 'shorts'], 'newest');
+  assert.deepEqual(items.map((it) => it.kind), ['video', 'short', 'video', 'short', 'short']);
+});
+
 test('loadQueue returns nothing for a channel without lives', async () => {
   fakeFetch(serve(CHANNEL));
   assert.deepEqual(ids(await ycp.loadQueue('UCx', ['lives'], 'newest')), []);
@@ -86,7 +92,7 @@ test('loadQueue reports the summed count across lists', async () => {
   fakeFetch(serve(CHANNEL));
   const seen = [];
   await ycp.loadQueue('UCx', ['videos', 'shorts'], 'newest', (n) => seen.push(n));
-  assert.equal(seen[seen.length - 1], 5);
+  assert.equal(seen[seen.length - 1], 7);
 });
 
 test('fetchList rejects when a continuation token repeats', async () => {

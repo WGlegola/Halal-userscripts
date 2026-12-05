@@ -11,7 +11,8 @@
 While a queue is playing, a small panel at the bottom left of the watch page shows the
 channel, the order and your position (`37 / 412`), with ◀ previous, ▶ next, ☰ list and ■ stop.
 
-**☰ List** opens the whole queue above the panel — thumbnail, title and length per video,
+**☰ List** opens the whole queue above the panel — thumbnail, title, length and a
+**Video** / **Short** / **Live** tag per item,
 earlier ones dimmed, the current one highlighted and kept in view. Click a row to jump to it;
 ☰ again or Esc closes it. It stays open across videos until you close it.
 
@@ -34,14 +35,18 @@ earlier ones dimmed, the current one highlighted and kept in view. Click a row t
 - Upcoming and currently-live streams are skipped. Videos that YouTube reports as broken
   (removed, private, region-blocked) are skipped after 3 seconds — at most 3 in a row.
   Sign-in, age and bot checks are never skipped.
-- The queue belongs to the browser tab and survives reloads of that tab.
+- The queue belongs to the browser tab and survives reloads of that tab. A queue saved by an
+  older version fills in its titles and tags by itself when you open the list.
+- The panels follow YouTube's light or dark theme.
 
 ### How the list is built
 
 YouTube keeps hidden per-channel playlists, newest first: all uploads (`UU…`), videos
 (`UULF…`) and lives (`UULV…`). The script reads them through YouTube's own web API without
-your cookies. The Shorts playlist (`UUSH…`) stops at 100 items, so Shorts are derived as
-*all uploads − videos − lives*. Oldest first is the same list reversed.
+your cookies. Videos-only and Lives-only read one list. Any other selection reads all uploads
+(for the order) plus the videos and lives lists (to tag each item); whatever is in neither is a
+Short — the Shorts playlist (`UUSH…`) itself stops at 100 items. Oldest first is the same list
+reversed.
 
 ### Tests
 

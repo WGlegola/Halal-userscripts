@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Channel Player
 // @namespace    halal-userscripts
-// @version      0.1.0
+// @version      0.2.0
 // @description  Play a channel's videos, shorts and lives in order — newest or oldest first.
 // @match        https://www.youtube.com/*
 // @grant        none
@@ -32,28 +32,47 @@
     return LIST_PREFIX[list] + channelId.slice(2);
   }
 
+  // Videos-only and lives-only read one list. Anything else reads all uploads plus the videos and
+  // lives lists: uploads give the order, membership gives each item's type (shorts are the rest;
+  // YouTube's own shorts list stops at 100 items).
   function planFetch(kinds) {
-    const has = (k) => kinds.includes(k);
-    const count = KINDS.filter(has).length;
-    if (count === 0) return null;
-    if (count === 3) return { base: 'all', subtract: [], keep: [] };
-    if (count === 1 && has('videos')) return { base: 'videos', subtract: [], keep: [] };
-    if (count === 1 && has('lives')) return { base: 'lives', subtract: [], keep: [] };
-    if (!has('shorts')) return { base: 'all', subtract: [], keep: ['videos', 'lives'] };
-    return { base: 'all', subtract: ['videos', 'lives'].filter((k) => !has(k)), keep: [] };
+    const selected = KINDS.filter((k) => kinds.includes(k));
+    if (!selected.length) return null;
+    if (selected.length === 1 && selected[0] !== 'shorts') return [selected[0]];
+    return ['all', 'videos', 'lives'];
   }
 
-  function buildQueue(base, subtract, keep, order) {
-    const drop = new Set(subtract.flat().map((it) => it.id));
-    const only = keep.length ? new Set(keep.flat().map((it) => it.id)) : null;
+  const KIND_OF = { videos: 'video', shorts: 'short', lives: 'live' };
+
+  function buildQueue(lists, kinds, order) {
+    const base = lists.all || lists.videos || lists.lives || [];
+    const videoIds = new Set((lists.videos || []).map((it) => it.id));
+    const liveIds = new Set((lists.lives || []).map((it) => it.id));
+    const kindOf = (id) => {
+      if (!lists.all) return lists.videos ? 'video' : 'live';
+      return videoIds.has(id) ? 'video' : liveIds.has(id) ? 'live' : 'short';
+    };
+    const wanted = new Set(kinds.map((k) => KIND_OF[k]));
     const seen = new Set();
     const queue = [];
     for (const it of base) {
-      if (!it.playable || drop.has(it.id) || (only && !only.has(it.id)) || seen.has(it.id)) continue;
+      if (!it.playable || seen.has(it.id)) continue;
+      const kind = kindOf(it.id);
+      if (!wanted.has(kind)) continue;
       seen.add(it.id);
-      queue.push(it);
+      queue.push({ ...it, kind });
     }
     return order === 'oldest' ? queue.reverse() : queue;
+  }
+
+  // Titles, durations and types for a stored queue's ids (missing ones stay empty).
+  function metaFor(ids, items) {
+    const byId = new Map(items.map((it) => [it.id, it]));
+    return {
+      titles: ids.map((id) => byId.get(id)?.title || ''),
+      durations: ids.map((id) => byId.get(id)?.duration ?? null),
+      types: ids.map((id) => byId.get(id)?.kind ?? null),
+    };
   }
 
   const DURATION_RE = /^\d{1,2}(:\d{2}){1,2}$/;
@@ -225,22 +244,15 @@
   }
 
   async function loadQueue(channelId, kinds, order, onProgress) {
-    const plan = planFetch(kinds);
-    if (!plan) return [];
-    const lists = [...new Set([plan.base, ...plan.subtract, ...plan.keep])];
+    const lists = planFetch(kinds);
+    if (!lists) return [];
     const counts = {};
     const report = (list) => (n) => {
       counts[list] = n;
       if (onProgress) onProgress(Object.values(counts).reduce((s, x) => s + x, 0));
     };
     const fetched = await Promise.all(lists.map((list) => fetchList(playlistIdFor(channelId, list), report(list))));
-    const byList = Object.fromEntries(lists.map((list, i) => [list, fetched[i]]));
-    return buildQueue(
-      byList[plan.base],
-      plan.subtract.map((l) => byList[l]),
-      plan.keep.map((l) => byList[l]),
-      order,
-    );
+    return buildQueue(Object.fromEntries(lists.map((list, i) => [list, fetched[i]])), kinds, order);
   }
 
   const channelIdCache = new Map();
@@ -265,6 +277,7 @@
       playlistIdFor,
       planFetch,
       buildQueue,
+      metaFor,
       extractPlaylistPage,
       progressKey,
       resumeIndex,
@@ -387,45 +400,54 @@
     return document.title.replace(/^\(\d+\)\s*/, '').replace(/\s+-\s+YouTube$/, '');
   }
 
+  // YouTube no longer exposes usable --yt-spec-* colors, so the panels carry their own palette and
+  // follow YouTube's theme through the `dark` attribute it sets on <html>.
   const STYLE = `
+    #ycp-panel, #ycp-mini { --ycp-text: #0f0f0f; --ycp-text-2: #606060; --ycp-bg: #fff; --ycp-chip: rgba(0, 0, 0, .05);
+      --ycp-hover: rgba(0, 0, 0, .1); --ycp-on-bg: #0f0f0f; --ycp-on-text: #fff; --ycp-shadow: rgba(0, 0, 0, .25);
+      --ycp-short: #c00030; --ycp-short-bg: rgba(255, 0, 51, .1); --ycp-live: #fff; --ycp-live-bg: #cc0000; }
+    html[dark] #ycp-panel, html[dark] #ycp-mini { --ycp-text: #f1f1f1; --ycp-text-2: #aaa; --ycp-bg: #212121;
+      --ycp-chip: rgba(255, 255, 255, .1); --ycp-hover: rgba(255, 255, 255, .2); --ycp-on-bg: #f1f1f1;
+      --ycp-on-text: #0f0f0f; --ycp-shadow: rgba(0, 0, 0, .6); --ycp-short: #ff6b86; --ycp-short-bg: rgba(255, 78, 106, .16); }
     #ycp-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px;
-      font: 500 14px/20px Roboto, Arial, sans-serif; color: var(--yt-spec-text-primary, #0f0f0f); }
+      font: 500 14px/20px Roboto, Arial, sans-serif; color: var(--ycp-text); }
     #ycp-panel.ycp-floating { position: fixed; right: 16px; bottom: 16px; z-index: 2100; margin: 0;
-      padding: 10px 12px; border-radius: 12px; background: var(--yt-spec-base-background, #fff);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+      padding: 10px 12px; border-radius: 12px; background: var(--ycp-bg); box-shadow: 0 4px 16px var(--ycp-shadow); }
     #ycp-panel .ycp-label { margin-right: 4px; }
     #ycp-panel .ycp-gap { width: 8px; }
     #ycp-panel button, #ycp-mini button { font: inherit; border: 0; border-radius: 8px; padding: 6px 12px;
-      cursor: pointer; color: inherit; background: var(--yt-spec-badge-chip-background, rgba(0, 0, 0, .05)); }
-    #ycp-panel button:hover, #ycp-mini button:hover { background: var(--yt-spec-10-percent-layer, rgba(0, 0, 0, .1)); }
-    #ycp-panel button[aria-pressed="true"], #ycp-panel button.ycp-primary {
-      background: var(--yt-spec-text-primary, #0f0f0f); color: var(--yt-spec-base-background, #fff); }
+      cursor: pointer; color: inherit; background: var(--ycp-chip); }
+    #ycp-panel button:hover, #ycp-mini button:hover { background: var(--ycp-hover); }
+    #ycp-panel button[aria-pressed="true"], #ycp-panel button.ycp-primary { background: var(--ycp-on-bg); color: var(--ycp-on-text); }
     #ycp-panel button:disabled, #ycp-mini button:disabled { opacity: .45; cursor: default; }
     #ycp-panel button[hidden] { display: none; }
-    #ycp-panel .ycp-status { font-weight: 400; color: var(--yt-spec-text-secondary, #606060); }
+    #ycp-panel .ycp-status { font-weight: 400; color: var(--ycp-text-2); }
     #ycp-mini { position: fixed; left: 16px; bottom: 16px; z-index: 2100; display: flex; flex-direction: column;
       gap: 8px; padding: 8px 10px; border-radius: 12px; font: 500 13px/18px Roboto, Arial, sans-serif;
-      color: var(--yt-spec-text-primary, #0f0f0f); background: var(--yt-spec-base-background, #fff);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+      color: var(--ycp-text); background: var(--ycp-bg); box-shadow: 0 4px 16px var(--ycp-shadow); }
     #ycp-mini .ycp-info { margin-right: 4px; }
     #ycp-mini button { padding: 4px 10px; }
-    #ycp-mini .ycp-note { font-weight: 400; color: var(--yt-spec-text-secondary, #606060); }
+    #ycp-mini .ycp-note { font-weight: 400; color: var(--ycp-text-2); }
     #ycp-mini .ycp-controls { display: flex; align-items: center; gap: 6px; }
-    #ycp-list { position: relative; display: flex; flex-direction: column; gap: 2px; width: min(420px, 90vw);
+    #ycp-list { position: relative; display: flex; flex-direction: column; gap: 2px; width: min(440px, 90vw);
       max-height: min(60vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
     #ycp-list[hidden] { display: none; }
     #ycp-mini .ycp-row { display: grid; grid-template-columns: 40px 96px 1fr auto; align-items: center; gap: 8px;
       padding: 4px 6px; text-align: left; font-weight: 400; background: transparent; }
-    #ycp-mini .ycp-row:hover { background: var(--yt-spec-10-percent-layer, rgba(0, 0, 0, .1)); }
-    #ycp-mini .ycp-row.ycp-current { background: var(--yt-spec-badge-chip-background, rgba(0, 0, 0, .05)); font-weight: 500; }
+    #ycp-mini .ycp-row:hover { background: var(--ycp-hover); }
+    #ycp-mini .ycp-row.ycp-current { background: var(--ycp-chip); font-weight: 500; }
     #ycp-mini .ycp-row.ycp-done { opacity: .55; }
-    #ycp-list .ycp-num { text-align: right; font-size: 12px; color: var(--yt-spec-text-secondary, #606060); }
-    #ycp-list .ycp-current .ycp-num { color: var(--yt-spec-text-primary, #0f0f0f); }
+    #ycp-list .ycp-num { text-align: right; font-size: 12px; color: var(--ycp-text-2); }
+    #ycp-list .ycp-current .ycp-num { color: var(--ycp-text); }
     #ycp-list .ycp-current .ycp-num::before { content: '▶ '; }
-    #ycp-list img { width: 96px; height: 54px; object-fit: cover; border-radius: 6px;
-      background: var(--yt-spec-10-percent-layer, rgba(0, 0, 0, .1)); }
+    #ycp-list img { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: var(--ycp-hover); }
     #ycp-list .ycp-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    #ycp-list .ycp-dur { font-size: 12px; color: var(--yt-spec-text-secondary, #606060); }
+    #ycp-list .ycp-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    #ycp-list .ycp-dur { font-size: 12px; color: var(--ycp-text-2); }
+    #ycp-list .ycp-kind { font-size: 11px; line-height: 16px; font-weight: 500; padding: 0 6px; border-radius: 4px;
+      color: var(--ycp-text-2); background: var(--ycp-chip); }
+    #ycp-list .ycp-kind-short { color: var(--ycp-short); background: var(--ycp-short-bg); }
+    #ycp-list .ycp-kind-live { color: var(--ycp-live); background: var(--ycp-live-bg); }
   `;
 
   function injectStyles() {
@@ -509,7 +531,7 @@
         const index = resume ? resumeIndex(ids, savedProgress()) : 0;
         const queue = { channelId, channelName, kinds, order, ids, index, paused: false };
         // Titles make the list readable but are optional: drop them if storage is too full.
-        const withTitles = { ...queue, titles: items.map((it) => it.title), durations: items.map((it) => it.duration) };
+        const withTitles = { ...queue, ...metaFor(ids, items) };
         if (!writeQueue(withTitles)) writeQueue(queue);
         status.textContent = '';
         goToVideo(ids[index]);
@@ -725,21 +747,45 @@
     renderMini();
   }
 
+  const KIND_LABEL_ONE = { video: 'Video', short: 'Short', live: 'Live' };
+
   function buildListRows(q) {
     const fragment = document.createDocumentFragment();
     listRows = q.ids.map((id, i) => {
       const title = q.titles?.[i] || `Video #${i + 1}`;
+      const kind = q.types?.[i];
       const row = el('button', { type: 'button', className: 'ycp-row', title, onclick: () => userMove(i) }, [
         el('span', { className: 'ycp-num', text: String(i + 1) }),
         // loading must be set before src, or the image starts loading at once.
         el('img', { loading: 'lazy', alt: '', width: '96', height: '54', src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` }),
         el('span', { className: 'ycp-title', text: title }),
-        el('span', { className: 'ycp-dur', text: q.durations?.[i] || '' }),
+        el('span', { className: 'ycp-meta' }, [
+          ...(kind ? [el('span', { className: `ycp-kind ycp-kind-${kind}`, text: KIND_LABEL_ONE[kind] })] : []),
+          el('span', { className: 'ycp-dur', text: q.durations?.[i] || '' }),
+        ]),
       ]);
       fragment.append(row);
       return row;
     });
     listEl.replaceChildren(fragment);
+  }
+
+  // A queue saved without titles or types (an older version, or storage too full) gets them
+  // re-read once, so the list fills itself in instead of showing "Video #N".
+  let backfillFor = null;
+
+  function backfillMeta(q, key) {
+    if (backfillFor === key) return;
+    backfillFor = key;
+    loadQueue(q.channelId, q.kinds, q.order)
+      .then((items) => {
+        const current = readQueue();
+        if (!current || current.channelId !== q.channelId || current.ids.length !== q.ids.length) return;
+        if (!writeQueue({ ...current, ...metaFor(current.ids, items) })) return;
+        listKey = null;
+        renderMini();
+      })
+      .catch(log);
   }
 
   function renderList(q) {
@@ -748,6 +794,7 @@
       return;
     }
     const key = [q.channelId, q.order, q.kinds.join('+'), q.ids.length, q.ids[0]].join('|');
+    if (!q.titles || !q.types) backfillMeta(q, key);
     if (!listEl) listEl = el('div', { id: 'ycp-list', role: 'list', 'aria-label': 'Queue' });
     const opening = listEl.hidden || !listEl.isConnected;
     if (key !== listKey) {
