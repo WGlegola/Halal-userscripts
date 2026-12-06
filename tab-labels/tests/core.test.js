@@ -30,12 +30,30 @@ test('findRule: first valid match with a name wins', () => {
 });
 
 test('labelTitle adds, keeps, swaps and removes the prefix without stacking', () => {
-  assert.deepEqual(core.labelTitle('Chat | Microsoft Teams', '', 'Acme'), { title: '[Acme] Chat | Microsoft Teams', prefix: '[Acme] ' });
-  assert.deepEqual(core.labelTitle('[Acme] Chat', '[Acme] ', 'Acme'), { title: '[Acme] Chat', prefix: '[Acme] ' });
-  assert.deepEqual(core.labelTitle('(2) Chat', '[Acme] ', 'Acme'), { title: '[Acme] (2) Chat', prefix: '[Acme] ' });
-  assert.deepEqual(core.labelTitle('[Acme] Chat', '[Acme] ', 'Beta'), { title: '[Beta] Chat', prefix: '[Beta] ' });
-  assert.deepEqual(core.labelTitle('[Acme] Chat', '[Acme] ', null), { title: 'Chat', prefix: '' });
+  assert.deepEqual(core.labelTitle('Chat | Microsoft Teams', '', 'Acme'), { title: '[Acme] Chat | Microsoft Teams', prefix: '[Acme]' });
+  assert.deepEqual(core.labelTitle('[Acme] Chat', '[Acme]', 'Acme'), { title: '[Acme] Chat', prefix: '[Acme]' });
+  assert.deepEqual(core.labelTitle('(2) Chat', '[Acme]', 'Acme'), { title: '[Acme] (2) Chat', prefix: '[Acme]' });
+  assert.deepEqual(core.labelTitle('[Acme] Chat', '[Acme]', 'Beta'), { title: '[Beta] Chat', prefix: '[Beta]' });
+  assert.deepEqual(core.labelTitle('[Acme] Chat', '[Acme]', null), { title: 'Chat', prefix: '' });
   assert.deepEqual(core.labelTitle('[Own] Chat', '', null), { title: '[Own] Chat', prefix: '' });
+});
+
+// Browsers read document.title back with whitespace collapsed and trimmed. The label must survive
+// that round trip unchanged, or the observer keeps re-adding it (a frozen tab).
+const browserTitle = (s) => s.replace(/[\t\n\f\r ]+/g, ' ').trim();
+
+test('labelTitle is stable after the browser tidies the title (double spaces, tabs, empty title)', () => {
+  for (const [title, name] of [['Chat', 'Acme  Corp'], ['Chat', 'Acme\tCorp'], ['', 'Acme'], ['  Chat  ', ' Acme ']]) {
+    const first = core.labelTitle(title, '', name);
+    assert.equal(browserTitle(first.title), first.title, `written title is already tidy for ${JSON.stringify([title, name])}`);
+    const again = core.labelTitle(browserTitle(first.title), first.prefix, name);
+    assert.deepEqual(again, first, `second pass changes nothing for ${JSON.stringify([title, name])}`);
+  }
+  assert.deepEqual(core.labelTitle('[Acme]', '[Acme]', null), { title: '', prefix: '' });
+});
+
+test('cleanRules tidies whitespace inside names', () => {
+  assert.deepEqual(core.cleanRules([{ pattern: 'a', name: ' Acme \t  Corp ' }]), [{ pattern: 'a', name: 'Acme Corp' }]);
 });
 
 test('escapeRegex makes an address match itself literally', () => {

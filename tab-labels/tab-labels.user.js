@@ -26,12 +26,17 @@
   const MARKER = 'tab-labels';
   const MAX = { rules: 100, name: 60, pattern: 500 };
 
+  // Browsers read document.title back with runs of whitespace collapsed and the ends trimmed. The
+  // script tidies the same way before comparing or writing, so what it writes reads back
+  // unchanged; otherwise it would keep re-adding the label.
+  const tidy = (text) => String(text).replace(/[\t\n\f\r ]+/g, ' ').trim();
+
   // Rules as saved: [{ pattern, name }]. Rows still being filled in (empty) are kept for the editor.
   function cleanRules(raw) {
     if (!Array.isArray(raw)) return [];
     return raw
       .filter((r) => r && typeof r === 'object' && typeof r.pattern === 'string' && typeof r.name === 'string')
-      .map((r) => ({ pattern: r.pattern.trim().slice(0, MAX.pattern), name: r.name.trim().slice(0, MAX.name) }))
+      .map((r) => ({ pattern: r.pattern.trim().slice(0, MAX.pattern), name: tidy(r.name).slice(0, MAX.name) }))
       .slice(0, MAX.rules);
   }
 
@@ -54,12 +59,16 @@
   }
 
   // The site sets its own title (often, e.g. unread counts); the label goes in front of it. The
-  // prefix added last time is taken off first, so labels never stack and a new name replaces it.
+  // prefix added last time ("[Acme]") is taken off first, so labels never stack and a new name
+  // replaces it. Everything is tidied like the browser does, so a second pass changes nothing.
   function labelTitle(title, oldPrefix, name) {
-    const base = oldPrefix && title.startsWith(oldPrefix) ? title.slice(oldPrefix.length) : title;
-    if (!name) return { title: base, prefix: '' };
-    const prefix = `[${name}] `;
-    return { title: prefix + base, prefix };
+    const text = tidy(title);
+    const hadPrefix = oldPrefix && (text === oldPrefix || text.startsWith(`${oldPrefix} `));
+    const base = hadPrefix ? text.slice(oldPrefix.length).trim() : text;
+    const label = tidy(name ?? '');
+    if (!label) return { title: base, prefix: '' };
+    const prefix = `[${label}]`;
+    return { title: base ? `${prefix} ${base}` : prefix, prefix };
   }
 
   const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
@@ -100,10 +109,16 @@
 
   let saveTimer = 0;
 
-  // Saved shortly after the last keystroke; closing the editor saves at once.
+  // Saved shortly after the last keystroke; closing the editor saves at once, but only when
+  // something changed, so it never writes back an older copy over another tab's rules.
+  let unsaved = false;
+
   function saveRules(now = false) {
     clearTimeout(saveTimer);
-    const write = () => storage.setValue('rules', state.rules).catch((err) => log('saving rules failed', err));
+    const write = () => {
+      unsaved = false;
+      return storage.setValue('rules', state.rules).catch((err) => log('saving rules failed', err));
+    };
     if (now) write();
     else saveTimer = setTimeout(write, 300);
   }
@@ -112,10 +127,30 @@
 
   // Writes the title only when it differs, so the observer's next call (caused by this write)
   // changes nothing: the script never fights the site in a loop.
+  // Backstop: a site that rewrites its title whenever it changes would otherwise fight the label
+  // forever. At most 20 writes a second; past that the script waits for the next second.
+  const WRITES_PER_SECOND = 20;
+  const writes = { since: 0, count: 0, warned: false, retry: 0 };
+
   function applyLabel() {
     const next = labelTitle(document.title, state.prefix, currentMatch()?.rule.name ?? null);
     state.prefix = next.prefix;
-    if (document.title !== next.title) document.title = next.title;
+    if (document.title === next.title) return;
+    const now = Date.now();
+    if (now - writes.since >= 1000) Object.assign(writes, { since: now, count: 0 });
+    if (++writes.count > WRITES_PER_SECOND) {
+      if (!writes.warned) log('the page keeps changing its title; relabelling at most 20 times a second');
+      writes.warned = true;
+      // One more try when the next second starts, so the label isn't left off.
+      if (!writes.retry) {
+        writes.retry = setTimeout(() => {
+          writes.retry = 0;
+          applyLabel();
+        }, 1000 - (now - writes.since));
+      }
+      return;
+    }
+    document.title = next.title;
   }
 
   function el(tag, props = {}, children = []) {
@@ -194,6 +229,7 @@
 
   // Each change saves (shortly after), relabels this tab and updates the status line.
   function changed() {
+    unsaved = true;
     saveRules();
     applyLabel();
     refreshStatus();
@@ -216,7 +252,7 @@
           changed();
         });
         name.addEventListener('input', () => {
-          state.rules[i] = { ...state.rules[i], name: name.value.trim() };
+          state.rules[i] = { ...state.rules[i], name: tidy(name.value).slice(0, MAX.name) };
           changed();
         });
         const remove = el('button', {
@@ -244,8 +280,15 @@
     rows[rows.length - 1]?.querySelector(focus === 'name' ? '.tl-name' : '.tl-pattern')?.focus();
   }
 
-  function openEditor() {
-    if (editorEl) return;
+  let opening = false;
+
+  // Rules are read again first: another tab or window may have saved since this one loaded.
+  async function openEditor() {
+    if (editorEl || opening) return;
+    opening = true;
+    await loadRules();
+    opening = false;
+    applyLabel();
     injectStyle();
     const button = (text, onclick) => el('button', { type: 'button', text, onclick });
     const close = el('button', { type: 'button', className: 'tl-icon', text: '✕', title: 'Close', 'aria-label': 'Close', onclick: closeEditor });
@@ -272,7 +315,7 @@
 
   function closeEditor() {
     if (!editorEl) return;
-    saveRules(true);
+    if (unsaved) saveRules(true);
     editorEl.remove();
     editorEl = null;
     document.removeEventListener('keydown', onEditorKey, true);
@@ -290,8 +333,18 @@
   function checkMarker() {
     const { open, rest } = markerHash(location.hash);
     if (!open) return;
-    history.replaceState(history.state, '', location.pathname + location.search + rest);
     openEditor();
+    // Best effort: some environments (e.g. Firefox's content world) refuse the page's state.
+    const url = location.pathname + location.search + rest;
+    try {
+      history.replaceState(history.state, '', url);
+    } catch {
+      try {
+        history.replaceState(null, '', url);
+      } catch (err) {
+        log('could not remove #tab-labels from the address', err);
+      }
+    }
   }
 
   // ── start ──
