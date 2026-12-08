@@ -16,7 +16,7 @@ Playlists play in their own order or reversed. YouTube's autoplay can't pull you
 </p>
 
 **[⬇ Install](https://raw.githubusercontent.com/WGlegola/Halal-userscripts/main/youtube-channel-player/youtube-channel-player.user.js)** ·
-version 0.9.2 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
+version 0.9.3 · Safari ([Userscripts](https://github.com/quoid/userscripts)), Chrome / Firefox / Edge
 ([Tampermonkey](https://www.tampermonkey.net/), [Violentmonkey](https://violentmonkey.github.io/))
 
 Find it useful? Tips are welcome: [☕ Buy me a coffee](https://buymeacoffee.com/wojciechg).
@@ -31,8 +31,8 @@ Find it useful? Tips are welcome: [☕ Buy me a coffee](https://buymeacoffee.com
   upload order.
 - **Oldest or newest first:** binge a channel from its first upload, or catch up from the latest.
   Playlists play in their own order or reversed.
-- **Plays through by itself:** when a video ends, the next one starts. YouTube's autoplay can't
-  pull you off the list.
+- **Plays through by itself:** when a video ends, the next one starts, also when you skip to the
+  end with the arrow keys or the progress bar. YouTube's autoplay can't pull you off the list.
 - **Queue list:** every item with its thumbnail, title, length and a **Video** / **Short** /
   **Live** tag. Click any row to jump there.
 - **Stays in sync:** picks up new uploads by itself, or when you press **⟳**, while you watch.
@@ -227,7 +227,9 @@ page by page, without your cookies.
 - **A saved playlist** is read the same way, page by page, in its own order.
 
 Playback is the script's own queue: each item opens as a normal `/watch?v=…` page, and when the
-video ends (ads excluded) the next one opens.
+video ends (ads excluded) the next one opens. Jumping to the end (arrow keys, End, a click at the
+end of the progress bar) counts too: YouTube then stops the video short of its end and shows its
+ended state without the video's usual end event, so the script watches for both.
 
 **New videos on finished lists.** When a list reaches its end, the ids it holds are saved with it,
 and every video played afterwards is added. Each visible YouTube tab checks finished lists every 30

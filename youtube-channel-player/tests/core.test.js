@@ -117,6 +117,42 @@ test('nextEndedAt closes the hijack window once the queue has landed or redirect
   assert.equal(core.nextEndedAt({ action: 'none' }, 5000), 5000);
 });
 
+test("isPlayerEnded reads YouTube's ended state from the player's classes, never during an ad", () => {
+  assert.equal(core.isPlayerEnded('html5-video-player ytp-large-width-mode ended-mode'), true);
+  assert.equal(core.isPlayerEnded('ended-mode'), true);
+  assert.equal(core.isPlayerEnded('html5-video-player playing-mode'), false);
+  assert.equal(core.isPlayerEnded('html5-video-player paused-mode'), false);
+  assert.equal(core.isPlayerEnded('html5-video-player ended-mode ad-showing'), false);
+  assert.equal(core.isPlayerEnded('html5-video-player not-ended-modes'), false);
+  assert.equal(core.isPlayerEnded(''), false);
+});
+
+test("isPlayerEnded leaves a looping video alone: jumping to its end doesn't move the queue on", () => {
+  assert.equal(core.isPlayerEnded('html5-video-player ended-mode', true), false);
+  assert.equal(core.isPlayerEnded('html5-video-player ended-mode', false), true);
+});
+
+test('endSignal moves on at the first sign of an end and ignores the rest until the player starts over', () => {
+  // Playing to the end: the player switches to ended-mode, then the video fires 'ended'.
+  let s = core.endSignal(false, 'end');
+  assert.deepEqual(s, { handled: true, advance: true });
+  s = core.endSignal(s.handled, 'end');
+  assert.deepEqual(s, { handled: true, advance: false });
+  // The next video starting over clears it, so its own end counts.
+  s = core.endSignal(s.handled, 'restart');
+  assert.deepEqual(s, { handled: false, advance: false });
+  assert.deepEqual(core.endSignal(s.handled, 'end'), { handled: true, advance: true });
+});
+
+test('heldByPlayer trusts the player about which video it holds, when it can say', () => {
+  assert.equal(core.heldByPlayer('a', 'a'), true);
+  // The old video ending again after the queue moved on (the address already shows the next one).
+  assert.equal(core.heldByPlayer('a', 'b'), false);
+  // Safari's isolated world can't ask the player.
+  assert.equal(core.heldByPlayer(undefined, 'b'), true);
+  assert.equal(core.heldByPlayer('', 'b'), true);
+});
+
 test('shouldCountError ignores a stale error from the previous video', () => {
   assert.equal(core.shouldCountError('ERROR', 'old', 'new'), false);
   assert.equal(core.shouldCountError('ERROR', 'new', 'new'), true);

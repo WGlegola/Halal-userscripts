@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Channel Player
 // @namespace    halal-userscripts
-// @version      0.9.2
+// @version      0.9.3
 // @description  Play a channel's videos, shorts and lives in order — newest or oldest first.
 // @match        https://www.youtube.com/*
 // @grant        none
@@ -615,10 +615,16 @@
     return status === 'ERROR' || status === 'UNPLAYABLE';
   }
 
-  // A playable error belongs to the tracked video only when the player reports that video
-  // (when it can't say, trust the status).
+  // Whether the player still holds the tracked video. The address switches to the next video
+  // before the player does; when the player can't say (the script runs in an isolated world),
+  // assume it does.
+  function heldByPlayer(playerVideoId, trackedId) {
+    return !playerVideoId || playerVideoId === trackedId;
+  }
+
+  // A playable error belongs to the tracked video only when the player reports that video.
   function shouldCountError(status, playerVideoId, trackedId) {
-    return isSkippableStatus(status) && (!playerVideoId || playerVideoId === trackedId);
+    return isSkippableStatus(status) && heldByPlayer(playerVideoId, trackedId);
   }
 
   function decideOnWatch(queue, videoId, endedAt, now) {
@@ -653,6 +659,22 @@
   // Once the queue has landed (or been sent back), a later unrelated video is the user's choice.
   function nextEndedAt(decision, endedAt) {
     return decision.action === 'track' || decision.action === 'redirect' ? 0 : endedAt;
+  }
+
+  // YouTube's player shows its ended state as a class. Jumping to or past the end (arrow keys,
+  // End, a click at the end of the progress bar) ends the video this way only: the player pauses
+  // it short of the end, so the video element never fires 'ended'. With YouTube's Loop on, the
+  // video is meant to stay, as it does when it plays to the end.
+  function isPlayerEnded(className, looping = false) {
+    const classes = ` ${className} `;
+    return !looping && classes.includes(' ended-mode ') && !classes.includes(' ad-showing ');
+  }
+
+  // One end can arrive as both signals (playing to the end gives ended-mode and then 'ended'):
+  // the first one moves the queue on, the rest is ignored until the player starts over.
+  function endSignal(handled, signal) {
+    if (signal === 'restart') return { handled: false, advance: false };
+    return { handled: true, advance: !handled };
   }
 
   // ───────────────────────── data (InnerTube, no DOM) ─────────────────────────
@@ -877,6 +899,9 @@
       shouldCountError,
       decideOnWatch,
       nextEndedAt,
+      isPlayerEnded,
+      endSignal,
+      heldByPlayer,
       applyIncremental,
       needsFullSync,
       rebaseQueue,
@@ -1341,6 +1366,9 @@
   const FINISHED_SHOW_MS = 5000;
 
   let lastEndedAt = 0;
+  let endHandled = false;
+  let watchedPlayer = null;
+  let playerEnded = false;
   let errorSince = 0;
   let errorSkips = 0;
   let stalled = false;
@@ -1488,16 +1516,51 @@
     return !(duration > 0 && Math.abs(duration - video.duration) > 2);
   }
 
-  function onVideoEnded(e) {
-    if (!isMainVideoEvent(e)) return;
+  // Both ways a video ends land here: the video's 'ended' event and the player switching to its
+  // ended state (the only sign when the user jumps to the end, see isPlayerEnded).
+  function onEnd() {
     const q = readQueue();
-    if (!isTracking(q)) return;
+    if (!isTracking(q) || !heldByPlayer(playerVideoId(), q.ids[q.index])) return;
+    const signal = endSignal(endHandled, 'end');
+    endHandled = signal.handled;
+    if (!signal.advance) return;
     lastEndedAt = Date.now();
     moveTo(nextIndex(q));
   }
 
+  const restartEnd = () => (endHandled = endSignal(endHandled, 'restart').handled);
+
+  function onVideoEnded(e) {
+    if (isMainVideoEvent(e)) onEnd();
+  }
+
   function onVideoPlaying(e) {
-    if (isMainVideoEvent(e)) errorSkips = 0;
+    if (!isMainVideoEvent(e)) return;
+    errorSkips = 0;
+    restartEnd();
+    watchPlayer();
+  }
+
+  const isLooping = (player) => !!player.querySelector('video')?.loop;
+
+  function onPlayerClass() {
+    const ended = isPlayerEnded(watchedPlayer.className, isLooping(watchedPlayer));
+    if (ended === playerEnded) return;
+    playerEnded = ended;
+    if (ended) onEnd();
+    else restartEnd();
+  }
+
+  // The main player (#movie_player; hover previews have their own id) lives across in-app
+  // navigation, but YouTube may create it late or replace it: re-check on every page and play.
+  const endObserver = new MutationObserver(onPlayerClass);
+  function watchPlayer() {
+    const player = document.getElementById('movie_player');
+    if (!player || player === watchedPlayer) return;
+    endObserver.disconnect();
+    watchedPlayer = player;
+    playerEnded = isPlayerEnded(player.className, isLooping(player));
+    endObserver.observe(player, { attributes: true, attributeFilter: ['class'] });
   }
 
   function playabilityStatus() {
@@ -1749,6 +1812,7 @@
   window.addEventListener('resize', updateMiniVisibility);
 
   onPage(syncWatch);
+  onPage(watchPlayer);
   document.addEventListener('ended', onVideoEnded, true);
   document.addEventListener('playing', onVideoPlaying, true);
   document.addEventListener('keydown', onListKey, true);
